@@ -1,0 +1,72 @@
+{
+  "_comment": "Monster Hunter 3 Ultimate (this repository's game, branch mh3u). Hashes identify verified decrypted code.bin/exheader versions. target marks the version the shared tables use. port_map maps MH4U port addresses to equivalent addresses in MH3U's base version; when shifts is also set, those addresses are translated onward to the selected version. Unknown port addresses remain disabled.",
+  "game": {
+    "key": "mh3u",
+    "name": "Monster Hunter 3 Ultimate",
+    "program_ids": [
+      "00040000000AE400"
+    ]
+  },
+  "versions": [
+    {
+      "key": "mh3u_usa_v100",
+      "name": "MH3U USA v1.0 (base game 00040000000AE400, no update)",
+      "target": true,
+      "program_id": "00040000000AE400",
+      "title_version": 0,
+      "exheader_sci_sha1": "ec45bcfb6f1b7d17056ebc22606b78b60420eaea",
+      "code_sha1": "fa3c347c61a61ed85a163d24192e822d9e73948a",
+      "code_size": "0xBBA000",
+      "segments": {
+        "text": [
+          "0x00100000",
+          "0x009FF5D0"
+        ],
+        "rodata": [
+          "0x00B00000",
+          "0x000834F0"
+        ],
+        "data": [
+          "0x00B84000",
+          "0x001351A8"
+        ],
+        "bss": [
+          "0x00CB91A8",
+          "0x000E0A0C"
+        ]
+      },
+      "port_map": "config/port_map.txt",
+      "region": "USA"
+    },
+    {
+      "key": "mh3g_jpn_acg",
+      "name": "MH3G Japan ACG (Simplified Chinese patch)",
+      "program_id": "0004000000048100",
+      "title_version": 0,
+      "exheader_sci_sha1": "db5b8c67772540b504acbb486a06b2b003cabb6e",
+      "code_sha1": "e423ebb70e0fc07827597db25eee472f71a97bb7",
+      "code_size": "0xBB0000",
+      "segments": {
+        "text": [
+          "0x00100000",
+          "0x009F49A0"
+        ],
+        "rodata": [
+          "0x00AF5000",
+          "0x0008425C"
+        ],
+        "data": [
+          "0x00B7A000",
+          "0x001350F8"
+        ],
+        "bss": [
+          "0x00CAF0F8",
+          "0x000E094C"
+        ]
+      },
+      "port_map": "config/port_map.txt",
+      "shifts": "config/shifts/mh3g_jpn_acg.txt",
+      "region": "Japan"
+    }
+  ]
+}

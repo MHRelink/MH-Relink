@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity android:name=".RelinkActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity="${applicationId}.launcher"
+            android:process=":launcher"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.GAME" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".GameSelectionActivity" tools:node="replace"
+            android:label="MH4U / MH4G"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape" android:exported="false" />
+        <activity android:name=".GameFolderActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".GameActivity" android:exported="false" tools:replace="android:exported">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <!-- Keep the folder, SDL, and builder in one process per game. -->
+        <activity android:name="com.mh3u.port.GameActivity"
+            android:label="MH3U / MH3G"
+            android:alwaysRetainTaskState="true"
+            android:launchMode="singleInstance"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
+            android:preferMinimalPostProcessing="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.GameFolderActivity"
+            android:label="MH3U / MH3G"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.LogShareActivity"
+            android:process=":mh3u_share"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <provider android:name="com.mh3u.port.LogProvider"
+            android:authorities="${applicationId}.mh3u.logs"
+            android:process=":mh3u_share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <activity android:name="com.mh3u.port.SaveActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.ShortcutActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.ExtraImportActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.SaveFolderActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.PhoenixActivity"
+            android:process=":mh3u_phoenix"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.DriverActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.ProfileZipActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.PicturesActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.ImportActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <activity android:name="com.mh3u.port.BuilderActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+        <service android:name="com.mh3u.port.BuilderService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false"
+            android:process=":mh3u" />
+        <activity android:name="com.mh3u.port.LicensesActivity"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:screenOrientation="sensorLandscape"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":mh3u"
+            android:taskAffinity="${applicationId}.mh3u" />
+    </application>
+</manifest>

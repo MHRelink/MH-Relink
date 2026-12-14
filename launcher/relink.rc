@@ -1,0 +1,17 @@
+#include <windows.h>
+#include "games.h"
+#pragma code_page(65001)
+
+1 RT_MANIFEST "relink.manifest"
+ID_3U ICON "../mh3/app_native/pc/MH3U.ico"
+ID_4U ICON "../mh4/app_native/pc/MH4U.ico"
+
+1 DIALOGEX 0, 0, 286, 132
+STYLE DS_CENTER | DS_MODALFRAME | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "MH-Relink  ·  选择游戏"
+FONT 10, "Microsoft YaHei UI"
+BEGIN
+    DEFPUSHBUTTON "MH&3U / MH3G", ID_3U, 12, 12, 126, 88
+    PUSHBUTTON    "MH&4U / MH4G", ID_4U, 148, 12, 126, 88
+    CTEXT "两款游戏的存档、MOD 和设置独立保存。", -1, 6, 109, 274, 16
+END

@@ -17,17 +17,6 @@ MH-Relink 在 Windows 和 Android 上提供共用启动器。先选择 **MH3U / 
 
 ## 使用
 
-整合版的 Windows ZIP 和 Android APK 都内置以下四套游戏代码。选择自己的已解密游戏文件夹即可，游戏本体和更新文件仍需自行准备。请将不同版本分开放置。
-
-| 游戏版本 | 选择的目录中需要有 | Windows `game-code/` 下的库 | Android APK 中的库 |
-| --- | --- | --- | --- |
-| MH3U 美版 1.0 | 本体 | `mh3u_code_native.dll` | `libmh3u_code_native.so` |
-| MH3G 日版 ACG 汉化 | 本体 | `mh3g_jpn_code_native.dll` | `libmh3g_jpn_code_native.so` |
-| MH4U 美版 1.3 | 本体及同区 1.3 更新 | `mh4u_code_native.dll` | `libmh4u_code_native.so` |
-| MH4G 日版 1.2 汉化 | 本体及匹配的 1.2 汉化更新 | `mh4g_code_native.dll` | `libmh4g_code_native.so` |
-
-匹配的自定义库优先。缺少外置库或库内工具 ID 过旧时，启动器会选用内置库。4U 欧版仍使用独立生成的欧版库。安卓上 3U 的外置库沿用原名 `libmh4u_code_native.so`，打进 APK 时改名为 `libmh3u_code_native.so`，以便与 4U 共存。
-
 构建完成后，在 `dist/` 里取对应平台的安装包。
 
 Windows 解压 `MH-Relink-Windows.zip` 后运行根目录的 `MH-Relink.exe`。选择 3U / 3G 即启动 `MH3U/MH3U.exe`；选择 4U / 4G 即启动 `MH4G-Relink/MH4G-Relink.exe`，然后由原生 4U 程序继续选择美/欧版或日版。请保留两个游戏子目录。

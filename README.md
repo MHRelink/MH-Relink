@@ -15,8 +15,6 @@ MH-Relink 在 Windows 和 Android 上提供共用启动器。先选择 **MH3U / 
 
 独立项目的文档、版本号和发布链接保留在各自目录。子项目文档中的根目录指 `mh3/` 或 `mh4/`。构建整合版时请在本仓库根目录运行 `build.py`。
 
-## 使用
-
 构建完成后，在 `dist/` 里取对应平台的安装包。
 
 Windows 解压 `MH-Relink-Windows.zip` 后运行根目录的 `MH-Relink.exe`。选择 3U / 3G 即启动 `MH3U/MH3U.exe`；选择 4U / 4G 即启动 `MH4G-Relink/MH4G-Relink.exe`，然后由原生 4U 程序继续选择美/欧版或日版。请保留两个游戏子目录。

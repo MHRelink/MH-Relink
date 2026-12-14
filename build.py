@@ -1,5 +1,7 @@
 from pathlib import Path
+import mmap
 import os
+import re
 import subprocess
 import sys
 import shutil
@@ -16,12 +18,23 @@ TC = Path(os.environ.get('LLVM_MINGW', 'D:/Tools/llvm-mingw/llvm-mingw-20241217-
 JDK = Path(os.environ.get('RELINK_JDK', 'D:/Tools/Java/jdk-17.0.21.9-hotspot'))
 HOOKS = ('hook_impl', 'main_hook', 'file_redirect_hook', 'gsl_alloc_hook')
 GRADLE = Path(os.environ.get('RELINK_GRADLE', 'D:/Tools/Gradle/gradle-8.12'))
+# MH3U's original Android output has the same filename as MH4U's.
+GAMES = {
+    'mh3u': ('mh3u_code_native', 'mh3u_usa_v100'),
+    'mh3g': ('mh3g_jpn_code_native', 'mh3g_jpn_acg'),
+    'mh4u': ('mh4u_code_native', 'usa_v130'),
+    'mh4g': ('mh4g_code_native', 'jpn_mh4g_v120_cn'),
+}
 README = """MH-Relink · Windows 和 Android 启动器
 
 Windows：运行 MH-Relink.exe，选择 MH3U / MH3G 或 MH4U / MH4G。完整解压此目录，不要单独移动入口程序。
 Android：安装 MH-Relink-Android.apk，从桌面启动后选择 3U 或 4U；4U 入口会接着选择美/欧版或日版。
 
-这是两个独立项目源码的打包，不是共用游戏运行时。3U 使用 mh3/、mh3/mh3n/、libmh3runtime.so 和自己的代码生成工具；
+内置 MH3U 美版 1.0、MH3G 日版 ACG 汉化、MH4U 美版 1.3、MH4G 日版 1.2 汉化的游戏代码。
+选择自己的游戏文件夹即可。4U 和 4G 还需同区对应版本的更新。4U 欧版需要另行生成代码库。
+优先使用游戏文件夹中匹配的自定义代码库。Windows 请保留两个子目录里的 game-code 文件夹。
+
+两个项目各自使用独立的运行时。3U 使用 mh3/、mh3/mh3n/、libmh3runtime.so 和自己的代码生成工具；
 4U 使用 mh4/、mh4/mh4n/、libmain.so 和自己的代码生成工具。游戏本体和密钥不在包里；请准备自己持有的游戏文件。
 
 Windows 文件分别放在 MH3U/ 和 MH4G-Relink/。4U / 4G 的设置、游戏数据与生成工具位于 profiles/mh4u/ 和
@@ -65,6 +78,61 @@ def library_id(n, pc, *profile):
     return value
 
 
+def check_dll(path, expected):
+    # Read the exported constants in .rdata without loading the DLL into the build process.
+    info = subprocess.check_output([TC/'bin/llvm-readobj.exe', '--sections', '--coff-exports', path], text=True)
+    section = re.search(r'Name: \.rdata .*?VirtualAddress: (0x\w+)\s+RawDataSize: (\d+)\s+PointerToRawData: (0x\w+)', info, re.S)
+    if 'Format: COFF-x86-64' not in info or not section:
+        raise ValueError(f'Expected x64 game DLL: {path}')
+    base, size, offset = (int(x, 0) for x in section.groups())
+    with path.open('rb') as dll:
+        for key, value in expected.items():
+            export = re.search(rf'Name: {key}\s+RVA: (0x\w+)', info)
+            pos = int(export[1], 0) - base if export else -1
+            if not 0 <= pos < size - len(value):
+                raise ValueError(f'Missing {key} in {path}')
+            dll.seek(offset + pos)
+            if dll.read(len(value) + 1) != value.encode('ascii') + b'\0':
+                raise ValueError(f'{path}: expected {key}={value}')
+
+
+def check_so(data, expected):
+    from mh4.scripts.verify_android_package import elf, game_metadata
+    elf(data)
+    actual = game_metadata(data, expected.keys())
+    if actual != expected:
+        raise ValueError(f'Android game code mismatch: expected {expected}, got {actual}')
+
+
+def game_code(platform):
+    pc = platform == 'pc'
+    files = {}
+    for profile, (stem, version) in GAMES.items():
+        n = int(profile[2])
+        folder = BUILD/'game-code'/platform/profile/'recomp'/platform
+        name = stem + '.dll' if pc else 'lib' + stem + '.so'
+        path = folder/('libmh4u_code_native.so' if not pc and profile == 'mh3u' else name)
+        sidecar = path.with_suffix('.id')
+        for required in (path, sidecar):
+            if not required.is_file():
+                raise FileNotFoundError(f'Missing {platform} game code for {profile}: {required}')
+        want = library_id(3, pc) if n == 3 else library_id(4, pc, '--profile', profile)
+        if sidecar.read_text(encoding='ascii').strip() != want:
+            raise ValueError(f'{sidecar}: rebuild {profile} for tools {want}')
+        expected = {'rc_library_id': want, 'rc_game_version': version}
+        if pc:
+            check_dll(path, expected)
+            target = Path('MH3U' if n == 3 else 'MH4G-Relink')/'game-code'/name
+            files[target] = path
+            files[target.with_suffix('.id')] = sidecar
+        else:
+            with path.open('rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                check_so(data, expected)
+            files[name] = (path, expected)
+        print(f'{platform}: {version} ({want}) -> {name}')
+    return files
+
+
 def native(n, pc):
     src = ROOT / f'mh{n}'
     work = BUILD / ('pc' if pc else 'android') / src.name
@@ -102,6 +170,7 @@ def native(n, pc):
 
 
 def android():
+    code = game_code('android')
     stage = BUILD / 'android/relink'
     libs = stage / 'jniLibs/arm64-v8a'
     assets = stage / 'assets'
@@ -120,6 +189,8 @@ def android():
     tools = NDK/'toolchains/llvm/prebuilt/windows-x86_64/bin'
     for binary in binaries:
         run(tools/'llvm-strip.exe', '--strip-unneeded', '-o', libs/binary.name, binary)
+    for name, (path, _) in code.items():
+        shutil.copyfile(path, libs/name)
     for n, name in ((3, 'libmh3runtime.so'), (4, 'libmain.so')):
         symbols = subprocess.check_output([tools/'llvm-nm.exe', '-D', '--defined-only', libs/name], text=True)
         assert ' SDL_main' in symbols and f'Java_com_mh{n}u_port_GameActivity_nativeMemoryLow' in symbols, name
@@ -145,6 +216,7 @@ def android():
     assert manifest.get('package') == 'com.mh.relink'
     ns = '{http://schemas.android.com/apk/res/android}'
     app = manifest.find('application')
+    assert app.get(ns+'extractNativeLibs') == 'true'
     launchers = {a.get(ns+'name') for a in app.findall('activity')
                  if any(f.find("action[@"+ns+"name='android.intent.action.MAIN']") is not None
                         and f.find("category[@"+ns+"name='android.intent.category.LAUNCHER']") is not None
@@ -161,7 +233,10 @@ def android():
     run(JDK/'bin/java.exe', '-jar', bt/'lib/apksigner.jar', 'verify', '--verbose', apk)
     with zipfile.ZipFile(apk) as z:
         assert z.testzip() is None
-        assert {p for p in z.namelist() if p.endswith('.so')} == {'lib/arm64-v8a/'+f.name for f in binaries}
+        names = {f.name for f in binaries} | code.keys()
+        assert sorted(p for p in z.namelist() if p.endswith('.so')) == sorted('lib/arm64-v8a/'+n for n in names)
+        for name, (_, expected) in code.items():
+            check_so(z.read('lib/arm64-v8a/'+name), expected)
         for asset in assets.rglob('*'):
             if asset.is_file():
                 assert z.read('assets/'+asset.relative_to(assets).as_posix()) == asset.read_bytes(), asset
@@ -169,6 +244,7 @@ def android():
 
 
 def pc():
+    code = game_code('pc')
     for n in (3, 4):
         native(n, True)
     work = BUILD / 'pc'
@@ -196,15 +272,23 @@ def pc():
             subprocess.run([bash, '-s'], input=b'export PATH=/usr/bin:$PATH\n'+script, cwd=dest, env=env, check=True)
             (dest/game).rename(stage/game)
 
+        for target, path in code.items():
+            (stage/target).parent.mkdir(exist_ok=True)
+            shutil.copyfile(path, stage/target)
         (stage/'README.txt').write_text(README, encoding='utf-8')
         # Only the fresh package may enter the zip. The installed copy may contain saves and game files.
         archive = Path(tmp) / 'MH-Relink-Windows.zip'
-        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=3) as z:
             for path in sorted(stage.rglob('*')):
                 if path.is_file():
                     z.write(path, path.relative_to(tmp))
         with zipfile.ZipFile(archive) as z:
             assert z.testzip() is None
+            for target, path in code.items():
+                name = 'MH-Relink/' + target.as_posix()
+                assert z.getinfo(name).file_size == path.stat().st_size, name
+                if target.suffix == '.id':
+                    assert z.read(name) == path.read_bytes(), name
             for name in ('README.txt', 'MH-Relink.exe', 'MH3U/MH3U.exe', 'MH4G-Relink/MH4G-Relink.exe',
                          'MH3U/builder_tools.zip', 'MH4G-Relink/builder_tools_mh4u.zip',
                          'MH4G-Relink/builder_tools_mh4g.zip'):

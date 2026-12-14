@@ -48,6 +48,10 @@ public final class DumpProfileCheck {
         File update = fixture(selected, "update.cxi", UPDATE | own, UPDATE | own);
         byte[] gameBefore = Files.readAllBytes(game.toPath()), updateBefore = Files.readAllBytes(update.toPath());
         check("game".equals(dump.describe(game)), "own game accepted");
+        check(dump.matchesBundledCode(game), "own game uses bundled code");
+        check(!dump.matchesBundledCode(update), "update is not a base game");
+        File eurGame = fixture(new File(root, "eur"), "game.cci", BASE | Dump.EUR, BASE | Dump.EUR);
+        check(!dump.matchesBundledCode(eurGame), "EUR requires its own library");
         check("update".equals(dump.describe(update)), "own update accepted");
         check(Arrays.equals(new File[]{game, update}, dump.inputs(selected)), "unique own selection");
         byte[] broken = new byte[0x2040];

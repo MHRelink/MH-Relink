@@ -30,13 +30,13 @@ def elf(data):
     return {"load_segments": loads}
 
 
-def game_metadata(data):
+def game_metadata(data, fields=None):
     """Read exported constants from the library itself, independently of its sidecar."""
     phoff, shoff = struct.unpack_from("<QQ", data, 32)
     phsize, phcount, shsize, shcount = struct.unpack_from("<4H", data, 54)
     loads = [struct.unpack_from("<IIQQQQQQ", data, phoff + i * phsize) for i in range(phcount)]
     sections = [struct.unpack_from("<IIQQQQIIQQ", data, shoff + i * shsize) for i in range(shcount)]
-    fields = {"rc_library_id", "rc_game_version", "rc_title_id", "rc_text_base", "rc_text_size",
+    fields = fields or {"rc_library_id", "rc_game_version", "rc_title_id", "rc_text_base", "rc_text_size",
               "rc_text_crc32", "rc_ext_base", "rc_ext_size", "rc_ext_crc32", "rc_func_count", "rc_build_mode",
               "rc_code_page_count"}
     result = {}

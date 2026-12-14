@@ -43,8 +43,8 @@ import java.util.Map;
  * runtime's source.txt), only the small files go into the app's folder (Dump.prepare). The folder's path stays in
  * game_folder.txt. Settings -> Game folder opens this screen with EXTRA_CHANGE.
  *
- * The folder holds: the game (.3ds, .cci or .cxi), the 1.3.0 update (.cia), both decrypted, the code library made on a
- * PC (libmh4u_code_native.so) and, if wanted, mods/ (the single-screen mod: mods/0004000000126300/...).
+ * The folder holds the decrypted game and matching update. A compatible local code library takes priority
+ * over the APK's library.
  */
 public class GameFolderActivity extends Activity {
     static final String EXTRA_CHANGE = "change";
@@ -79,7 +79,9 @@ public class GameFolderActivity extends Activity {
         }
     }
 
-    /** The folder's three files: [game, update, library], each null when missing. */
+    private File bundledLibrary() { return new File(getApplicationInfo().nativeLibraryDir, LIBRARY); }
+
+    /** [game, update, selected library], each null when missing. */
     private File[] contents(File dir) throws Dump.Problem {
         File[] out = Arrays.copyOf(dump.inputs(dir), 3);
         File[] files = dir == null ? null : dir.listFiles(File::isFile);
@@ -88,6 +90,10 @@ public class GameFolderActivity extends Activity {
             String n = f.getName().toLowerCase(Locale.ROOT);
             if (n.equals(LIBRARY)) out[2] = f;
         }
+        File bundled = bundledLibrary();
+        if (out[0] != null && bundled.isFile() && dump.matchesBundledCode(out[0])
+                && (out[2] == null || libraryVersionProblem(out[2]) != null))
+            out[2] = bundled;
         return out;
     }
 
@@ -268,7 +274,7 @@ public class GameFolderActivity extends Activity {
         } catch (Dump.Problem e) {
             return false;
         }
-        if (libraryVersionProblem(library) != null) return false;
+        if (library == null || libraryVersionProblem(library) != null) return false;
         syncMods(chosen);
         writeLaunch(chosen, library);
         return true;
@@ -377,7 +383,8 @@ public class GameFolderActivity extends Activity {
             es ? "Tu carpeta" : LauncherLocale.text("Your folder"),
             es ? "├─ el juego (.3ds o .cci)" : LauncherLocale.text("├─ the game (.3ds or .cci)"),
             es ? "├─ su actualización (.cia)" : LauncherLocale.text("├─ its matching update (.cia)"),
-            "├─ " + LIBRARY + "  (+ .id)",
+            bundledLibrary().isFile() ? LauncherLocale.text("├─ code included (except EUR)", "├─ código incluido (excepto EUR)")
+                    : "├─ " + LIBRARY + "  (+ .id)",
             es ? "└─ mods (si quieres)" : LauncherLocale.text("└─ mods (if you like)"),
             "     " + GameProfile.TITLE,
         };
@@ -428,8 +435,12 @@ public class GameFolderActivity extends Activity {
         right.setOrientation(LinearLayout.VERTICAL);
         right.setPadding(dp(18), 0, 0, 0);
         right.addView(text(es ? "QUÉ TIENE QUE SER CADA UNO" : LauncherLocale.text("WHAT EACH ONE MUST BE"), 13, GOLD, true));
-        TextView notes = text(es
-                ? "• El juego " + GameProfile.NAME + " y su actualización, de la misma región, descifrados, de tu propia copia. Cualquier nombre.\n"
+        TextView notes = text(bundledLibrary().isFile()
+                ? LauncherLocale.text("• Choose the folder with your decrypted game and matching update. Mods are optional.\n"
+                        + "• Code is included for MH4U USA 1.3 and MH4G Japan 1.2 CN. Build EUR separately.",
+                        "• Elige la carpeta con el juego y su actualización descifrados. Los mods son opcionales.\n"
+                        + "• Incluye código de MH4U EE. UU. 1.3 y MH4G Japón 1.2 CN. Crea el de EUR aparte.")
+                : es ? "• El juego " + GameProfile.NAME + " y su actualización, de la misma región, descifrados, de tu propia copia. Cualquier nombre.\n"
                   + "• " + LIBRARY + ": se crea una sola vez, en este teléfono (Crear en este teléfono) o en una PC con la herramienta de la guía.\n"
                   + "• mods: opcional, por ejemplo el mod de una sola pantalla.\n"
                   + "• Todo junto en la misma carpeta, unos 4 GB. Elige esa carpeta."

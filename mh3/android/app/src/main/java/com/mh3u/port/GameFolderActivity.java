@@ -42,8 +42,7 @@ import java.util.Map;
  * runtime's source.txt), only the small files go into the app's folder (Dump.prepare). The folder's path stays in
  * game_folder.txt. Settings -> Game folder opens this screen with EXTRA_CHANGE.
  *
- * The folder holds: the game (.3ds, .cci or .cxi), the 1.3.0 update (.cia), both decrypted, the code library made on a
- * PC (libmh4u_code_native.so) and, if wanted, mods/ (the single-screen mod: mods/0004000000126300/...).
+ * The game folder selects MH3U or MH3G. A compatible local code library takes priority over the APK's library.
  */
 public class GameFolderActivity extends Activity {
     static final String EXTRA_CHANGE = "change";
@@ -85,7 +84,12 @@ public class GameFolderActivity extends Activity {
         }
     }
 
-    /** The folder's files: [USA game, update, expected game, Japan game, wrong/unknown native library]. */
+    private File bundledLibrary(boolean japan) {
+        // The original USA filename belongs to MH4U in the shared APK.
+        return new File(getApplicationInfo().nativeLibraryDir, japan ? JPN_LIBRARY : "libmh3u_code_native.so");
+    }
+
+    /** [game, USA update, selected library, Japan game, other library, Japan update]. */
     private File[] contents(File dir) {
         File[] out = new File[6];
         File usa = null, jpn = null, usaLib = null, jpnLib = null, otherLib = null;
@@ -108,6 +112,10 @@ public class GameFolderActivity extends Activity {
         out[3] = usa != null && jpn != null ? jpn : usa == null ? jpn : null;
         boolean japan = usa == null && jpn != null;
         out[2] = japan ? jpnLib : usaLib;
+        File bundled = bundledLibrary(japan);
+        if (out[0] != null && !mixed(out) && bundled.isFile()
+                && (out[2] == null || libraryVersionProblem(out[2], japan) != null))
+            out[2] = bundled;
         out[4] = japan ? usaLib != null ? usaLib : otherLib : jpnLib != null ? jpnLib : otherLib;
         return out;
     }
@@ -210,16 +218,15 @@ public class GameFolderActivity extends Activity {
      * The id inside the library wins over the .id file beside it, and the two must agree: a .so and an .id copied from
      * two different builds are found here, before the game starts.
      */
-    private String libraryVersionProblem(File library) {
-        if (library == null) return null;
+    private String libraryVersionProblem(File library, boolean japan) {
         String gameVersion = gameVersionInside(library);
-        String expectedGame = japanese(contents(library.getParentFile())) ? "mh3g_jpn_acg" : "mh3u_usa_v100";
+        String expectedGame = japan ? "mh3g_jpn_acg" : "mh3u_usa_v100";
         if (!expectedGame.equals(gameVersion))
             return zh ? "代码库的游戏版本不匹配。当前需要 " + expectedGame + "，请从此游戏重新生成对应代码库。"
                     : "This library was built for " + (gameVersion.isEmpty() ? "an unknown game version" : gameVersion)
                             + ", but this folder needs " + expectedGame + ". Rebuild the matching library from this game.";
         String want = wantedId();
-        if (want.isEmpty() || library == null) return null;
+        if (want.isEmpty()) return null;
         String name = library.getName();
         String idName = name.substring(0, name.lastIndexOf('.')) + ".id";
         String beside = idBeside(library), inside = idInside(library);
@@ -307,10 +314,10 @@ public class GameFolderActivity extends Activity {
     private boolean startReady() {
         File chosen = saved();
         if (change || rejectedFile().exists() || !hasAccess() || !ready(chosen)) return false;
-        File library = contents(chosen)[2];
-        if (libraryVersionProblem(library) != null) return false;
+        File[] c = contents(chosen);
+        if (mixed(c) || c[0] == null || c[2] == null || libraryVersionProblem(c[2], japanese(c)) != null) return false;
         syncMods(chosen);
-        writeLaunch(chosen, library);
+        writeLaunch(chosen, c[2]);
         return true;
     }
 
@@ -425,7 +432,9 @@ public class GameFolderActivity extends Activity {
         String[] lines = {
             tr("Tu carpeta", "Your folder", "\u5f53\u524d\u6587\u4ef6\u5939"),
             tr("  +-- el juego (.3ds o .cci)", "  +-- the game (.3ds or .cci)", "  +-- \u6e38\u620f\u6587\u4ef6\uff08.3ds \u6216 .cci\uff09"),
-            "  +-- " + code + "  (+ .id)",
+            bundledLibrary(japanese(found)).isFile()
+                    ? tr("  +-- código incluido", "  +-- code included", "  +-- 游戏代码已内置")
+                    : "  +-- " + code + "  (+ .id)",
             tr("  +-- mods (si quieres)", "  +-- mods (if you like)", "  +-- mods/\uff08\u53ef\u9009\uff09"),
             "      +-- " + title,
         };
@@ -475,19 +484,13 @@ public class GameFolderActivity extends Activity {
         right.setOrientation(LinearLayout.VERTICAL);
         right.setPadding(dp(18), 0, 0, 0);
         right.addView(text(tr("QUÉ TIENE QUE SER CADA UNO", "WHAT EACH ONE MUST BE", "各文件要求"), 13, Look.GOLD, true));
-        TextView notes = text(zh
-                ? "\u2022 游戏：已解密的 MH3U 美版或 MH3G 日版（ACG 汉化版）；一个文件夹只能放一种版本。\n"
-                  + "\u2022 美版代码库：" + LIBRARY + "；日版代码库：" + JPN_LIBRARY + "。两者不能互用。\n"
-                  + "\u2022 代码库可在本手机生成，也可使用指南中的电脑工具生成。\n"
-                  + "\u2022 mods：可选，例如单屏模组。所有文件放在同一文件夹中。"
-                : es ? "\u2022 Juego descifrado: MH3U (USA) o MH3G (Japon, ACG); una sola version por carpeta.\n"
-                      + "\u2022 Libreria USA: " + LIBRARY + "; Japon: " + JPN_LIBRARY + ". No se comparten.\n"
-                      + "\u2022 Se crea en este telefono o con la herramienta de PC de la guia.\n"
-                      + "\u2022 mods: opcional. Deja todos los archivos en la misma carpeta."
-                : "\u2022 Decrypted game: MH3U (USA) or MH3G (Japan, ACG); keep one version per folder.\n"
-                      + "\u2022 USA library: " + LIBRARY + "; Japan: " + JPN_LIBRARY + ". They are not interchangeable.\n"
-                      + "\u2022 Build the library on this phone or with the PC tool in the guide.\n"
-                      + "\u2022 mods: optional. Keep all files in the same folder.", 14, Look.TEXT, false);
+        String codeNote = bundledLibrary(false).isFile() && bundledLibrary(true).isFile()
+                ? tr("El código de ambas versiones está incluido.", "Code for both versions is included.", "两个版本的游戏代码均已内置，无需另行编译。")
+                : tr("Crea la librería en este teléfono o en una PC.", "Build the library on this phone or a PC.", "请在手机或电脑上生成对应版本的代码库。");
+        TextView notes = text(tr("• MH3U (EE. UU.) o MH3G (Japón, ACG) descifrado. Una versión por carpeta.",
+                "• Decrypted MH3U (USA) or MH3G (Japan, ACG). One version per folder.",
+                "• 请将已解密的 MH3U 美版或 MH3G 日版 ACG 汉化版分别放在独立文件夹中。")
+                + "\n• " + codeNote + "\n" + tr("• mods: opcional.", "• mods: optional.", "• mods 文件夹可选。"), 14, Look.TEXT, false);
         notes.setPadding(0, dp(6), 0, 0);
         notes.setLineSpacing(dp(2), 1);
         right.addView(notes);
@@ -670,7 +673,7 @@ public class GameFolderActivity extends Activity {
                         : es ? libraryName(japanese(c)) + " no es una libreria para Android (arm64). Creala de nuevo."
                         : libraryName(japanese(c)) + " is not an Android (arm64) library. Build it again.";
             else
-                wrong = libraryVersionProblem(c[2]);
+                wrong = libraryVersionProblem(c[2], japanese(c));
             // (the game and its update are there, the library isn't usable: it can be made here)
             final File buildable = wrong != null && !mixed(c) && c[0] != null && (c[1] != null || !Game.NEEDS_UPDATE) ? picked : null;
             if (wrong == null) {

@@ -198,6 +198,10 @@ PcGameFolder pc_look_at_folder(const std::string& folder, bool es) {
                         "Falta la actualización 1.3.0 (.cia, descifrada), al lado del juego.");
         return f;
     }
+    const std::string packed = pc_paths().exe_dir + "/game-code/" + pc_game_info(f.program_id).library;
+    if (fs::is_regular_file(mh4n::utf8::PathFromUtf8(packed), ec) &&
+        (f.library.empty() || pc_library_id_inside(f.library) != MH4U_PC_CODE_ID))
+        f.library = packed;
     const std::string how = say(" Build the game code on this PC makes it from your own copy.",
                                 " Crear el código del juego en esta PC la hace con tu propia copia.");
     if (f.library.empty()) {
@@ -479,6 +483,8 @@ std::vector<std::string> ScriptSteps(const char* s) {
 }  // namespace
 
 std::string pc_launcher(const PcGameFolder& current, bool es, bool open_builder) {
+    std::error_code packed_error;
+    const bool bundled = fs::is_directory(mh4n::utf8::PathFromUtf8(pc_paths().exe_dir + "/game-code"), packed_error);
     g_es = es;
     pcb_init();
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
@@ -691,8 +697,12 @@ std::string pc_launcher(const PcGameFolder& current, bool es, bool open_builder)
             else
                 Wrapped(T("  - your decrypted MH3U USA or supported MH3G Japan ACG game (.3ds or .cci);",
                           "  - tu juego descifrado de MH3U EE. UU. o MH3G Japón ACG (.3ds o .cci);"), DIM);
-            Wrapped(T("  - the matching region's code library and .id, built once on this PC from your copy;",
-                      "  - la librería de código de esa región y su .id, creada una vez en esta PC con tu copia;"), DIM);
+            if (bundled)
+                Wrapped(T("  - MH3U USA and MH3G Japan ACG code is included.",
+                          "  - Incluye el código de MH3U EE. UU. y MH3G Japón ACG."), DIM);
+            else
+                Wrapped(T("  - the matching region's code library and .id, built once on this PC from your copy;",
+                          "  - la librería de código de esa región y su .id, creada una vez en esta PC con tu copia;"), DIM);
             Wrapped(T("  - and, if you want, mods/ and textures/.", "  - y, si quieres, mods/ y textures/."), DIM);
             ImGui::Spacing();
             ImGui::Spacing();

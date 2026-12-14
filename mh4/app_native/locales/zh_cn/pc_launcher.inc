@@ -37,6 +37,7 @@
 {"YOUR GAME FOLDER", "游戏文件夹"},
 {"Choose the folder with your own copy of the game. It needs:", "请选择存放你自己游戏文件的文件夹，其中需要："},
 {"  - the game (.3ds or .cci) and its matching update (.cia), both decrypted;", "  - 已解密的游戏本体（.3ds 或 .cci）和同区更新（.cia）；"},
+{"  - Includes MH4U USA 1.3 and MH4G Japan 1.2 CN code. Build EUR separately.", "  - 已内置 MH4U 美版 1.3 和 MH4G 日版 1.2 汉化版代码。欧版请单独生成。"},
 {"  - the game's code library, %s with its .id, made once on this PC from your game (Build the game code on this PC);", "  - 游戏代码库 %s 及其 .id 文件，可点击“在本机生成游戏代码”生成；"},
 {"  - and, if you want, mods/ and textures/.", "  - 可选的 mods/ 模组与 textures/ 材质目录。"},
 {"Folder:", "文件夹："},

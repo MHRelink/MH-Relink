@@ -35,6 +35,8 @@ final class LauncherCoreZh {
             case "GAME FILES": return "游戏文件";
             case "Choose the folder that holds your copy of the game. It is read from there: nothing is copied.": return "选择存放你自己的游戏文件的文件夹。游戏将直接读取其中的文件，不会复制游戏本体。";
             case "THE FOLDER MUST LOOK LIKE THIS": return "文件夹内容示例";
+            case "├─ code included (except EUR)": return "├─ 游戏代码已内置（欧版除外）";
+            case "• Choose the folder with your decrypted game and matching update. Mods are optional.\n• Code is included for MH4U USA 1.3 and MH4G Japan 1.2 CN. Build EUR separately.": return "• 请选择存放已解密的游戏本体和同区更新包的文件夹。MOD 可选。\n• 已内置 MH4U 美版 1.3 和 MH4G 日版 1.2 汉化的游戏代码。欧版需单独编译。";
             case "WHAT EACH ONE MUST BE": return "文件要求";
             case "• The ": return "• ";
             case " game and its matching update, decrypted, from your own copy. Any names.\n• ": return " 游戏本体及对应更新包：使用你自己的已解密副本，文件名不限。\n• ";

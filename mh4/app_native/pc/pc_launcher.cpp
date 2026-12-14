@@ -207,6 +207,12 @@ PcGameFolder pc_look_at_folder(const std::string& folder, bool es) {
                         "El juego y la actualización son de regiones distintas. Elige los de la misma región.");
         return f;
     }
+    // USA and EUR share a tools ID but require different game code.
+    const std::string packed = pc_paths().exe_dir + "/game-code/" + pc_profile().library;
+    if ((base_title == 0x0004000000126300ull || base_title == 0x000400000011D700ull) &&
+        fs::is_regular_file(mh4n::utf8::PathFromUtf8(packed), ec) &&
+        (f.library.empty() || pc_library_id_inside(f.library) != pc_profile().library_id))
+        f.library = packed;
     const std::string how = say(" Build the game code on this PC makes it from your own copy.",
                                 " Crear el código del juego en esta PC la hace con tu propia copia.");
     if (f.library.empty()) {
@@ -491,6 +497,8 @@ std::vector<std::string> ScriptSteps(const char* s) {
 }  // namespace
 
 std::string pc_launcher(const PcGameFolder& current, bool es, bool open_builder) {
+    std::error_code packed_error;
+    const bool bundled = fs::is_directory(mh4n::utf8::PathFromUtf8(pc_paths().exe_dir + "/game-code"), packed_error);
     g_es = es;
     pcb_init();
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
@@ -700,9 +708,13 @@ std::string pc_launcher(const PcGameFolder& current, bool es, bool open_builder)
                       "Elige la carpeta con tu propia copia del juego. Necesita:"), TEXT);
             Wrapped(T("  - the game (.3ds or .cci) and its matching update (.cia), both decrypted;",
                       "  - el juego (.3ds o .cci) y su actualización de la misma región (.cia), los dos descifrados;"), DIM);
-            Wrapped(Fmt(T("  - the game's code library, %s with its .id, made once on this PC from your game (Build the game code on this PC);",
-                          "  - la librería de código del juego, %s con su .id, creada en esta PC con tu juego (Crear el código del juego en esta PC);"),
-                        pc_profile().library), DIM);
+            if (bundled)
+                Wrapped(T("  - Includes MH4U USA 1.3 and MH4G Japan 1.2 CN code. Build EUR separately.",
+                          "  - Incluye código de MH4U EE. UU. 1.3 y MH4G Japón 1.2 CN. Crea el de EUR aparte."), DIM);
+            else
+                Wrapped(Fmt(T("  - the game's code library, %s with its .id, made once on this PC from your game (Build the game code on this PC);",
+                              "  - la librería de código del juego, %s con su .id, creada en esta PC con tu juego (Crear el código del juego en esta PC);"),
+                            pc_profile().library), DIM);
             Wrapped(T("  - and, if you want, mods/ and textures/.", "  - y, si quieres, mods/ y textures/."), DIM);
             ImGui::Spacing();
             ImGui::Spacing();

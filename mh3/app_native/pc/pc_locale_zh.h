@@ -101,6 +101,7 @@ inline const char* pc_locale_zh(const char* english) {
         {" (already here)", "（已就绪）"},
         {"  - the game (.3ds or .cci) and its 1.3.0 update (.cia), both decrypted;", "- 游戏文件（.3ds 或 .cci）及其 1.3.0 更新（.cia），二者均须已解密。"},
         {"  - your decrypted MH3U USA or supported MH3G Japan ACG game (.3ds or .cci);", "- 已解密的 MH3U 美版或受支持的 MH3G 日版 ACG 游戏（.3ds 或 .cci）。"},
+        {"  - MH3U USA and MH3G Japan ACG code is included.", "  - 已内置 MH3U 美版和 MH3G 日版 ACG 汉化版代码，按游戏文件自动选择。"},
         {"  - the matching region's code library and .id, built once on this PC from your copy;", "- 与游戏地区匹配的代码库和 .id 文件；需在此电脑上使用你的游戏副本构建一次。"},
         {"  - and, if you want, mods/ and textures/.", "- 还可选配 mods/ 和 textures/ 文件夹。"},
         {"- Space: %s free while it builds (there are %s). When it ends the temporary files go and the ", "- 磁盘空间：构建期间需要 %s 可用空间（当前共 %s）。完成后会删除临时文件，并保留约 300 MB 的工具。", true},

@@ -81,8 +81,6 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging = true
-            // The public APK carries no game code: every player builds their own on a PC.
-            excludes += ['**/libmh4u_code*.so', '**/libmh4g_code*.so', '**/libmh3*_code*.so']
         }
     }
     compileOptions {
@@ -92,6 +90,13 @@ android {
     lint {
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+
+// Only the local Relink package uses the four staged game libraries.
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    if (variant.flavorName != 'relink') {
+        variant.packaging.jniLibs.excludes.addAll(['**/libmh4u_code*.so', '**/libmh4g_code*.so', '**/libmh3*_code*.so'])
     }
 }
 

@@ -191,6 +191,15 @@ final class Dump {
         return null;
     }
 
+    // MH4U also accepts EUR dumps, but its bundled code is for USA only.
+    boolean matchesBundledCode(File game) {
+        try (RandomAccessFile raw = new RandomAccessFile(game, "r")) {
+            return find(raw).programId == Long.parseLong(GameProfile.TITLE, 16);
+        } catch (IOException | Problem e) {
+            return false;
+        }
+    }
+
     /** The profile's unique game and update; foreign titles are never selected. */
     File[] inputs(File folder) throws Problem {
         File[] selected = new File[2];

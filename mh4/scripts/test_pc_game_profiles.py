@@ -98,9 +98,14 @@ bool FindNcch(PositionedFile& f, Ncch* n, std::string*) {
 }
 }
 const char* SDL_getenv(const char*) { return nullptr; }
-std::string pc_library_id_inside(const std::string&) { return ""; }
+std::string pc_library_id_inside(const std::string& path) {
+    std::string id;
+    std::ifstream(path) >> id;
+    return id;
+}
 FUNCTIONS
 PcPaths g_paths;
+const PcPaths& pc_paths() { return g_paths; }
 std::map<std::string, std::string> environment;
 std::string Env(const char* key) { return environment[key]; }
 void SetEnv(const char* key, const std::string& value) { environment[key] = value; }
@@ -186,7 +191,19 @@ int main(int argc, char** argv) {
     auto look = [&](const fs::path& p) { return pc_look_at_folder(p.string(), false); };
     auto f = look(u);
     assert(f.library_problem && f.problem.find("mh4u_code_native.dll") != std::string::npos);
-    file(u / "mh4u_code_native.dll"); file(u / "mh4u_code_native.id", pc_profile().library_id);
+    g_paths.exe_dir = root.string();
+    const auto packed = root / "game-code/mh4u_code_native.dll";
+    file(packed, pc_profile().library_id);
+    file(root / "game-code/mh4u_code_native.id", pc_profile().library_id);
+    assert(look(u).problem.empty() && fs::equivalent(look(u).library, packed));
+    title(root / "eu/base.cci", 0x0004000000126100ull);
+    title(root / "eu/update.cia", 0x0004000e00126100ull);
+    assert(look(root / "eu").library_problem && look(root / "eu").library.empty());
+    file(u / "mh4u_code_native.dll", "outdated");
+    assert(fs::equivalent(look(u).library, packed));
+    file(u / "mh4u_code_native.dll", pc_profile().library_id);
+    file(u / "mh4u_code_native.id", pc_profile().library_id);
+    assert(fs::equivalent(look(u).library, u / "mh4u_code_native.dll"));
     assert(look(u).problem.empty());
     file(u / "mh4u_code_native.id", "2222222222222222");
     assert(look(u).library_problem);

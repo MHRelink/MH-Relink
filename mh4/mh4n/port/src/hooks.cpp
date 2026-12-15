@@ -924,11 +924,17 @@ void Frame(RCtx* ctx, RFunc original) {
 bool mh4g_single_screen_ready = false;
 
 #ifdef MH4G_SINGLE_SCREEN
+bool mh4g_keyboard_ready = false;
+
 void Mh4gFrame(RCtx* ctx, RFunc original) {
     PACE_MARK(kFrameStart, static_cast<u32>(frames));
     PACE_GAME_FRAME(static_cast<u32>(frames));
     if (mh4g_single_screen_ready) {
-        if (const auto line = OneScreen::Frame(ctx, options.single_screen); !line.empty()) LogInfo("{}", line);
+        if (const auto line = Keyboard::Frame(ctx, options.single_screen && mh4g_keyboard_ready); !line.empty())
+            LogInfo("{}", line);
+        // The game's keyboard replaces the lower menu while the player types.
+        if (const auto line = OneScreen::Frame(ctx, options.single_screen && !Keyboard::Current().open); !line.empty())
+            LogInfo("{}", line);
     }
     original(ctx);
     ++frames;
@@ -4071,6 +4077,9 @@ std::vector<std::string> Install(const RCodeInfo& info) {
 #endif
 #ifdef MH4G_SINGLE_SCREEN
         mh4g_single_screen_ready = Mh4gSingleScreen::Install(info, Mh4gFrame, Mh4gLayoutObjectConstants, log);
+        // Verify the Japanese keyboard instance, setText, findLine and finish before using the shared bridge.
+        mh4g_keyboard_ready = GameAddress(0x0104deb4) == 0x0102e8dc && GameAddress(0x00666d8c) == 0x006501d4 &&
+                              GameAddress(0x006654b4) == 0x0064e8fc && GameAddress(0x003ae264) == 0x003a1cd0;
 #endif
         if (!mh4g_single_screen_ready) options.single_screen = false;
         log.push_back("MH4G profile: 60 fps, Japanese layout hooks; MH4U gameplay enhancements disabled");

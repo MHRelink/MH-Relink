@@ -135,13 +135,13 @@ void Cancel(std::uint32_t serial) {
     pending = Command{Kind::Cancel, serial, {}};
 }
 
-std::string Frame(RCtx* ctx) {
+std::string Frame(RCtx* ctx, bool enabled) {
     if (!test_read) {
         test_read = true;
         if (const char* t = std::getenv("MH4U_KEYBOARD_TEXT"))
             for (const char* p = t; *p; ++p) test_text.push_back(static_cast<unsigned char>(*p));  // (ASCII)
     }
-    const u32 kbd = rd32(ctx, SKBD_INSTANCE);
+    const u32 kbd = enabled ? rd32(ctx, SKBD_INSTANCE) : 0;
     const u32 tm = kbd ? rd32(ctx, kbd + KBD_TEXT_MANAGER) : 0;
     const bool open = kbd && tm && rd32(ctx, kbd + KBD_STATE) == 1;
     std::string line;

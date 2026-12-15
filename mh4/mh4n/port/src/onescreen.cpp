@@ -546,6 +546,11 @@ std::string Frame(RCtx* ctx, bool on, bool wide) {
         }
     }
 
+    // MH4G keeps both the hunter and Palico centred; place the editor controls beside either model.
+    const int hunter = NameIndex(0x8c3d7b75);  // ui800_l_uraita_p
+    const int palico = NameIndex(0x01357680);  // ui800_l_uraita_o
+    const bool creating = table != &usa_table &&
+                          ((hunter >= 0 && shown[hunter]) || (palico >= 0 && shown[palico]));
     for (const auto& [group, block] : placed) {
         Place place = table->defaults[block];
         for (int c = 0; c < kChannels; ++c) {
@@ -565,6 +570,9 @@ std::string Frame(RCtx* ctx, bool on, bool wide) {
         const u32 flags = rd32(ctx, group + GROUP_FLAGS);
         const u32 view = (flags & VIEW_MASK) >> VIEW_SHIFT;
         if (!note.view || view != note.written_view) note.game_view = view;  // (the game's own, or it set it again)
+        if (creating && note.game_view == VIEW_TOUCH && !(place.flags & (F_HIDDEN | F_BOTTOM)) && place.flags != F_KEEP) {
+            place = {F_TOP, 0, 0.50f, {-118.0f, -118.0f}, 0.0f};
+        }
         u32 want = note.game_view;
         if (place.flags & F_HIDDEN) {
             want = VIEW_NONE;

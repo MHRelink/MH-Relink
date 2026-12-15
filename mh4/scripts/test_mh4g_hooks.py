@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESS = r'''#include "hooks.h"
 #include "game_addr.h"
 #include "onescreen.h"
+#include "swkbd_bridge.h"
 #include "mh4n/guest_sleep.h"
 #include "mh4n/pacing_trace.h"
 extern "C" {
@@ -268,6 +269,50 @@ static void check_builtin_menus(Host& host, const RCodeInfo& usa, const std::vec
     run_menu_frame(m, installed.at(FRAME));
     check(m.memory == before_off_boot, "off after reboot restored stale pointers from the previous game");
     host.single_screen = true;
+
+    // The JP editor's controls and help share the left panel. The native keyboard replaces it while typing.
+    boot(pristine, maps_usa, maps_here);
+    MenuMemory editor;
+    wr32(&editor.ctx, editor.BOTTOM, 0x8c3d7b75);  // ui800_l_uraita_p
+    wr32(&editor.ctx, editor.TOP, 0x8dbd7cde);     // ui415_l_botan_2
+    editor.Group(editor.TOP, 7, 9);
+    run_menu_frame(editor, frame);
+    run_menu_draw(editor, draw, editor.TOP);
+    check(editor.View(editor.BOTTOM) == 15 && editor.View(editor.TOP) == 0 &&
+          editor.Float(editor.ROOM + 64) == 1 && editor.Float(editor.ROOM + 116) == 354,
+          "Japanese editor no longer fits left of the hunter");
+    wr32(&editor.ctx, 0x0102e8dc, 0x5000);
+    wr32(&editor.ctx, 0x5000 + 0x518, 0x6000);
+    wr32(&editor.ctx, 0x5000 + 0x520, 1);
+    wr16(&editor.ctx, 0x5000 + 0x3c, 10);
+    run_menu_frame(editor, frame);
+    check(!Port::Keyboard::Current().open, "missing keyboard map enabled the Japanese keyboard");
+    Port::SetGameAddresses(maps_usa.data(), maps_here.data(), maps_usa.size(), "jpn_mh4g_v120_cn");
+    installed.clear(); Port::Hooks::Install(pristine);
+    editor.Group(editor.BOTTOM, 7, 9); editor.Group(editor.TOP, 7, 9);
+    run_menu_frame(editor, frame);
+    check(Port::Keyboard::Current().open && Port::Keyboard::Current().max_length == 10 && editor.View(editor.TOP) == 7,
+          "Japanese keyboard did not replace the editor in single-screen mode");
+    Port::Hooks::SetOption("single_screen", "off");
+    run_menu_frame(editor, frame);
+    check(!Port::Keyboard::Current().open, "turning single screen off left the keyboard panel active");
+
+    boot(pristine, maps_usa, maps_here);
+    MenuMemory cat;
+    const u32 cat_groups[] = {MenuMemory::BOTTOM, MenuMemory::TOP, 0x4300, 0x4400, 0x4500};
+    const u32 cat_hashes[] = {0x01357680, 0x9414aff6, 0xe0b258eb, 0x205d88d2, 0x8dbd7cde};
+    wr32(&cat.ctx, MenuMemory::MAIN + 0x160, std::size(cat_groups));
+    for (u32 i = 0; i < std::size(cat_groups); ++i) {
+        wr32(&cat.ctx, MenuMemory::LIST + 4 * i, cat_groups[i]);
+        wr32(&cat.ctx, cat_groups[i], cat_hashes[i]);
+        cat.Group(cat_groups[i], 7, 9);
+    }
+    run_menu_frame(cat, frame);
+    run_menu_draw(cat, draw, cat_groups[4]);
+    check(cat.View(cat_groups[1]) == 0 && cat.View(cat_groups[2]) == 15 &&
+          cat.View(cat_groups[3]) == 0 && cat.View(cat_groups[4]) == 0 &&
+          cat.Float(cat.ROOM + 64) == 1 && cat.Float(cat.ROOM + 116) == 354,
+          "MH4G Palico creator did not place its editor and shared controls beside the cat");
 
     // Old Japanese resource packs already move/scale the save cards. Only their exact
     // geometry is unwrapped before the shared native placement; original layouts stay put.

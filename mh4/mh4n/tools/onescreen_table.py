@@ -45,11 +45,19 @@ ARCS = ["core_lobby", "core_common", "core_title", "core_dlc", "core_arena", "co
         "monnyan_core", "loading_5", "loading_6", "loading_7"] + [f"pl_wp{n:02d}_lyt" for n in range(17)]
 # Layouts left on the touch screen: they are driven by touch only (Heavenfall gives them the pad with code of its own)
 # These two character-creation layouts are shown on the top screen in single-screen mode.
-# The remaining touch-only layouts stay on the touch screen.
+# The remaining touch-only layouts stay on the touch screen; MH4G's Japanese profile moves ui802.
 TOUCH_ONLY = {"ui430", "ui422", "ui802", "ui700", "ui705"}
 
 # Place flags (port/src/onescreen.cpp)
 F_TOP, F_HIDDEN, F_KEEP, F_PRIORITY_SET, F_PRIORITY_ADD, F_COMPOSE, F_BOTTOM = 1, 2, 4, 8, 16, 32, 64
+
+
+def layout_policy(config: dict, lang: str):
+    touch_only = TOUCH_ONLY - ({"ui802"} if lang == "jpn" else set())
+    top_screen = set(config["top_screen"]) - touch_only
+    if lang == "jpn":
+        top_screen.add("ui802")
+    return top_screen, touch_only
 
 
 def name_hash(name: str) -> int:
@@ -381,7 +389,7 @@ def main(argv=None) -> int:
                     layouts.setdefault(name, parse_layout(data))
     print(f"{len(layouts)} layouts read")
 
-    top_screen = set(config["top_screen"]) - TOUCH_ONLY
+    top_screen, touch_only = layout_policy(config, args.lang)
     names: dict[str, int] = {}          # group name -> block index
     blocks: list[str] = []              # block names (for the comments)
     defaults: list[Place] = []
@@ -407,8 +415,12 @@ def main(argv=None) -> int:
 
     # Heavenfall's anchored layouts: one block a root group, its place the default
     group_block: dict[str, int] = {}
-    for name, setting in config["layouts"].items():
-        if name in TOUCH_ONLY:
+    layout_settings = list(config["layouts"].items())
+    if args.lang == "jpn":
+        # Keep existing anchored-layout block indices stable when adding the MH4G-only creator.
+        layout_settings.sort(key=lambda item: item[0] == "ui802")
+    for name, setting in layout_settings:
+        if name in touch_only:
             continue
         roots = layouts.get(name)
         if roots is None:
@@ -433,10 +445,10 @@ def main(argv=None) -> int:
     backdrops = arrangement.get("backdrops", {})
     arranged: dict[str, dict] = {}
     for name, panes in arrangement.get("hides", {}).items():
-        if name not in TOUCH_ONLY and name in layouts:
+        if name not in touch_only and name in layouts:
             hide_panes(layouts[name], set(panes))
     for b in arrangement["blocks"]:
-        if b["layout"] in TOUCH_ONLY or b.get("part"):
+        if b["layout"] in touch_only or b.get("part"):
             continue
         roots = layouts.get(b["layout"])
         if roots is None:

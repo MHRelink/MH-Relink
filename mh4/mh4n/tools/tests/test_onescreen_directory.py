@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -9,6 +10,15 @@ import onescreen_table
 
 
 class OneScreenDirectoryTest(unittest.TestCase):
+    def test_palico_creator_is_top_screen_only_for_japanese_layouts(self):
+        config = json.loads((Path(onescreen_table.ROOT) / "config/onescreen.json").read_text(encoding="utf-8"))
+        jpn_top, jpn_touch = onescreen_table.layout_policy(config, "jpn")
+        eng_top, eng_touch = onescreen_table.layout_policy(config, "eng")
+        self.assertIn("ui802", jpn_top)
+        self.assertNotIn("ui802", jpn_touch)
+        self.assertNotIn("ui802", eng_top)
+        self.assertIn("ui802", eng_touch)
+
     def test_reads_extracted_game_and_update_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

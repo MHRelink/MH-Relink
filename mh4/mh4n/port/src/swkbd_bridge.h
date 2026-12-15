@@ -47,6 +47,6 @@ void Submit(std::uint32_t serial, const std::u16string& text);
 void Cancel(std::uint32_t serial);
 
 /// hooks.cpp: before each of the game's frames. Returns a line for the log, or "".
-std::string Frame(RCtx* ctx);
+std::string Frame(RCtx* ctx, bool enabled = true);
 
 }  // namespace Port::Keyboard

@@ -12,6 +12,9 @@ MH-Relink 在 Windows 和 Android 上提供共用启动器。先选择 **MH3U / 
 | --- | --- | --- |
 | [mh3/](mh3/README.md) | 3U / 3G，含 `mh3/mh3n/` 和[游戏代码编译说明](mh3/游戏代码编译说明.md) | [GPL](mh3/LICENSE) · [附加条款](mh3/ADDITIONAL-TERMS) · [第三方声明](mh3/THIRD_PARTY_NOTICES) |
 | [mh4/](mh4/README.md) | 4U / 4G，含 `mh4/mh4n/` 和[日版适配说明](mh4/README_4G.md) | [GPL](mh4/LICENSE) · [附加条款](mh4/ADDITIONAL-TERMS) · [第三方声明](mh4/THIRD_PARTY_NOTICES) |
+| 根目录 | 共用启动器（`launcher/`）、`build.py` 打包脚本、`test_launcher.py` 与本 README | [木兰宽松许可证，第 2 版](LICENSE)（MulanPSL-2.0） |
+
+根目录的启动器、构建脚本与文档以木兰宽松许可证第 2 版发布（见根目录 `LICENSE`）；`mh3/`、`mh4/` 及其中来自上游 3u-native / 4u-native 的代码与资源仍按各自目录的 GPL / 附加条款 / 第三方声明发布，不因根目录许可证而改变。
 
 独立项目的文档、版本号和发布链接保留在各自目录。子项目文档中的根目录指 `mh3/` 或 `mh4/`。构建整合版时请在本仓库根目录运行 `build.py`。
 

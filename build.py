@@ -45,6 +45,9 @@ Android 安装包名为 com.mh.relink。应用私有文件位于 Android/data/co
 
 从源码仓库根目录运行 python build.py all 可重建 Windows 与 Android 版本；python build.py pc 或 android 可分别构建。
 构建需要已配置的 Android SDK/NDK、JDK、Gradle、Ninja、SDL3 和 llvm-mingw；构建说明见源码仓库的 README.md。
+
+许可：本整合版以 GNU 通用公共许可证第 3 版或更高版本发布，见随包 LICENSE；各子项目保留各自目录的附加条款与第三方声明（见各 licenses/ 目录）。
+完整对应源码：https://github.com/MHRelink/MH-Relink
 """
 
 
@@ -191,6 +194,15 @@ def android():
         run(tools/'llvm-strip.exe', '--strip-unneeded', '-o', libs/binary.name, binary)
     for name, (path, _) in code.items():
         shutil.copyfile(path, libs/name)
+    (assets/'licenses').mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(ROOT/'LICENSE', assets/'licenses/MH-Relink-GPL-3.0.txt')
+    shutil.copyfile(ROOT/'LICENSE-MulanPSL-2.0.txt', assets/'licenses/MH-Relink-MulanPSL-2.0.txt')
+    (assets/'licenses/MH-Relink-SOURCE.txt').write_text(
+        'MH-Relink source code / 完整对应源码: https://github.com/MHRelink/MH-Relink\n'
+        'License / 许可: GNU General Public License v3.0 or later (MH-Relink-GPL-3.0.txt); '
+        'root-only original parts also under MulanPSL-2.0 (MH-Relink-MulanPSL-2.0.txt).\n'
+        'MH3U / MH4U subprojects keep their additional terms and third-party notices under licenses/.\n',
+        encoding='utf-8')
     for n, name in ((3, 'libmh3runtime.so'), (4, 'libmain.so')):
         symbols = subprocess.check_output([tools/'llvm-nm.exe', '-D', '--defined-only', libs/name], text=True)
         assert ' SDL_main' in symbols and f'Java_com_mh{n}u_port_GameActivity_nativeMemoryLow' in symbols, name
@@ -276,6 +288,8 @@ def pc():
             (stage/target).parent.mkdir(exist_ok=True)
             shutil.copyfile(path, stage/target)
         (stage/'README.txt').write_text(README, encoding='utf-8')
+        shutil.copyfile(ROOT/'LICENSE', stage/'LICENSE')
+        shutil.copyfile(ROOT/'LICENSE-MulanPSL-2.0.txt', stage/'LICENSE-MulanPSL-2.0.txt')
         # Only the fresh package may enter the zip. The installed copy may contain saves and game files.
         archive = Path(tmp) / 'MH-Relink-Windows.zip'
         with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=3) as z:

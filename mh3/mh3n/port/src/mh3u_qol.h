@@ -34,6 +34,9 @@ bool SetOption(const std::string& key, const std::string& value);
 void Install(const RCodeInfo& info, std::vector<std::string>& log, Platform* platform,
              void (*log_line)(const std::string& line));
 
+/// MH3G Japan ACG has its own camera point. This leaves all other MH3U features off.
+bool InstallJapaneseCamera(const RCodeInfo& info);
+
 /// Whether Install found this game's hook points (an MH3U library): the features run.
 bool Active();
 

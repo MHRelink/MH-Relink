@@ -1,5 +1,5 @@
 // MH3G Japan ACG, code SHA-1 e423ebb70e0fc07827597db25eee472f71a97bb7.
-// Only the state reader and GUI hooks use this map; other regional gameplay hooks stay separate.
+// State, GUI and camera addresses for the Japanese profile. Unknown globals fail closed.
 #pragma once
 
 #include <cstdint>
@@ -25,6 +25,7 @@ constexpr std::uint32_t Global(std::uint32_t usa) {
     case 0x00c406a0: return 0x00c36808;  // sID
     case 0x00c40738: return 0x00c368a0;  // sPlayer
     case 0x00c3b978: return 0x00c31ae0;  // sGame
+    case 0x00c3ba80: return 0x00c31be8;  // land camera heights (6 entries, config/shifts/mh3g_jpn_acg.txt)
     case 0x00ca8914: return 0x00c9e864;  // sCamera
     case 0x00ca8924: return 0x00c9e874;  // screen numbers
     default: return 0;

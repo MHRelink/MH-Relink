@@ -76,8 +76,11 @@ Habla con otros jugadores y pide ayuda en el [Discord](https://discord.gg/sk5xEj
   el nombre del cazador, el mapa, los objetos, la munición), con el marco de cada parte justo encima en cualquier forma de
   pantalla, y **Tamaño del HUD** de 60 a 100 %. En 4:3 y con cualquier campo de visión el HUD queda entero y en su lugar
 - **10 perfiles de controles** (el diseño propio de la app, o uno como el de un emulador), que se exportan e importan como
-  `.zip`; **15 botones combinados** por perfil; botones que quedan apretados (**Mantener**) y **tus propias imágenes** en
-  los botones
+  `.zip`, con **15 botones combinados** por perfil y **tus propias imágenes** en los botones
+- Mantén pulsado el engranaje, elige un botón o una combinación, toca **Mantener** para cambiar a **Alternar** y
+  guarda. Un toque deja el botón pulsado y el siguiente lo suelta. Levanta el dedo fuera del botón para cancelar el toque.
+- Desliza el dedo por una zona vacía para girar la cámara de caza. En **Controles**, ajusta **Velocidad de la cámara
+  táctil** de 0,2x a 5,0x. A 1,0x, un desplazamiento horizontal igual a la altura de la pantalla gira la cámara unos 92 grados.
 - **Apuntar con el giroscopio** mientras una ballesta apunta; la cámara solo en la mitad derecha; una palanca flotante;
   ocultar los controles con una pulsación larga en un lugar vacío
 - **El teclado del teléfono** para el nombre de tu cazador y el chat

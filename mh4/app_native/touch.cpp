@@ -30,12 +30,10 @@
 //     target camera's icon (the single-screen mod's, on the top screen) takes no finger: while the lock-on is on a
 //     gold ring goes round it (the Lock-on button turns the lock-on)
 //   - bows and bowguns use the same buttons and positions as every other weapon
-//   - up to six combined buttons of the player's own (the settings' Buttons on the screen: A+X, say), each pressing
+//   - up to fifteen combined buttons of the player's own (the settings' Buttons on the screen: A+X, say), each pressing
 //     its buttons together; placed in the editor
-//   - anywhere else: dragging turns the camera by the angle moved, as in a phone game (the port's camera hook while the
-//     game's camera takes it, Port::Hooks::CameraTurnActive; elsewhere as the C-stick). No double tap does anything
-//     there (up to 0.1.9.3 one centred the camera, L: pressed by accident in a fight it turned the camera away); the
-//     camera button does it. The MHGU port's the same
+//   - a single drag on empty space turns the hunt camera directly by the distance travelled.
+//     As in MHGUXX-Relink, a tap can keep a game button held until the next tap on it.
 //   - the touch screen's corner, while it shows, is the game's: a finger there is the stylus, and the controls it would
 //     cover move out from under it, the whole side's group together (above it when they fit, else beside it). Its
 //     button (the 3DS's two screens) shows and hides it
@@ -677,6 +675,12 @@ std::string g_layout_path = "touch_layout.txt";  // (the app's folder: touch_ini
 std::string g_data_dir = ".";                    // (the app's folder: the profiles', where no save folder is chosen)
 const char *const CONTROLS_KEY[3] = {"auto", "on", "off"};
 
+// Only individual game buttons and combos have a toggle mode. Aim has its own tap gesture.
+bool holdable(int i) {
+    if (i < 0 || i >= C_LAID) return false;
+    // Run and the ranged actions resolve their game buttons at play time.
+    return DEFS[i].buttons != 0 || is_combo(i) || i == C_RUN || i == C_RFIRE || i == C_RSECOND || i == C_RSPECIAL;
+}
 // A control by its key in the file (C_LAID: the laid-out ones); -1 none
 int ctl_by_key(const char *key) {
     for (int i = 0; i < C_LAID; i++)
@@ -750,7 +754,7 @@ void parse_layout(const std::string &text, Layout *l, bool settings) {
         if (sscanf(line, "%39s %63s", key, word) == 2) {
             int c = ctl_by_key(word);
             if (!strcmp(key, "hidden") && c >= 0) { l->off |= 1ull << c; continue; }
-            if (!strcmp(key, "hold") && c >= 0) { l->hold |= 1ull << c; continue; }
+            if (!strcmp(key, "hold") && holdable(c)) { l->hold |= 1ull << c; continue; }
             if (c < 0 && !strcmp(word, DEFS[C_MSELECT].key)) c = C_MSELECT;  // (its picture alone: 1.0.2)
             if (!strcmp(key, "image") && c >= 0) {  // (image <key> <file>: the name, to the line's end)
                 const char *f = strstr(line, word) + strlen(word);
@@ -816,8 +820,8 @@ void parse_layout(const std::string &text, Layout *l, bool settings) {
         if (n >= 2 && !strcmp(key, "item_zone")) l->item_zone = std::clamp(x, ITEM_ZONE_MIN, ITEM_ZONE_MAX);
         if (!settings) continue;
         if (n >= 2 && !strcmp(key, "opacity")) g_set.opacity = std::clamp(x, .2f, 1.0f);
-        if (n >= 2 && !strcmp(key, "camera_speed")) g_set.camera = std::clamp(x, .2f, 5.0f);
-        if (n >= 2 && !strcmp(key, "camera_smooth")) g_set.smooth = std::clamp(x, 0.0f, 1.0f);
+        if (n >= 2 && !strcmp(key, "camera_speed")) g_set.camera = std::isfinite(x) ? std::clamp(x, .2f, 5.0f) : 1.0f;
+        if (n >= 2 && !strcmp(key, "camera_smooth")) g_set.smooth = std::isfinite(x) ? std::clamp(x, 0.0f, 1.0f) : 0.0f;
         if (n >= 2 && !strcmp(key, "debug")) g_set.debug = x != 0;
         if (n >= 2 && !strncmp(key, "show_", 5))
             for (int b = 0; b < TB_COUNT; b++)
@@ -862,7 +866,7 @@ void write_layout_lines(FILE *f, const Layout &l, const float (*hud)[HUD_V]) {
                "quick_items %.4f %.4f %.2f\n", l.items_x, l.items_y, l.items_k);
     fprintf(f, "# the chat's button: its middle (in the window's width and height; -1 -1 its own place) and size\n"
                "chat_button %.4f %.4f %.2f\n", l.chat_x, l.chat_y, l.chat_k);
-    fprintf(f, "# controls hidden (emulator-style), held by a tap (hold), with the player's own picture (image <key> <file>;\n"
+    fprintf(f, "# hidden controls, toggle mode (hold <key>), custom picture (image <key> <file>;\n"
                "# the stick's knob: image_knob <file>), drawn alone in the control's place\n");
     for (int i = 0; i < C_LAID; i++) {
         if (l.kind == KIND_EMU && (l.off >> i & 1)) fprintf(f, "hidden %s\n", DEFS[i].key);
@@ -1426,7 +1430,7 @@ int hit(const Layout &l, float x, float y, float w, float h, int *part, float sl
 }
 
 // ------------------------------------------------------------------ fingers (the app's main thread)
-enum Kind { F_NONE, F_BUTTON, F_STICK, F_CAMERA, F_MENU, F_ITEM, F_EDIT, F_CHAT };  // (F_CHAT: the chat button's)
+enum Kind { F_NONE, F_BUTTON, F_STICK, F_CAMERA, F_MENU, F_ITEM, F_EDIT, F_CHAT, F_TOGGLE };  // (F_CHAT: the chat button's)
 struct Finger {
     SDL_FingerID id;
     Kind kind;
@@ -1447,8 +1451,7 @@ struct Finger {
                            // joins R then, R alone till then (slide_lead); 0 none waiting
     bool multi;            // another finger was on the screen while it was (no long press of it hides the controls)
     bool mouse;            // a mouse's click (SDL's finger of it: no long press of it hides the controls)
-    bool cam_off;          // (1.0.2, show_camera_right_half) landed on the screen's left half, where no control is: its
-                           // drag turns no camera (a missed touch by the stick); a menu's cursor and a long press as before
+    bool cam_off;          // started on an excluded half or another finger already owns the camera
 };
 // The game reads the buttons once a frame of its own, and its frames can be long (3 to 8 fps on a Moto g06 at the
 // start, for now): a press it is to see lasts a while and two of its frames (its frame counter, from the display:
@@ -1566,8 +1569,7 @@ struct State {
     int lit_ctl = -1, lit_part;  // a quick tap of the menu pad's group pressing now (lit until lit_until)
     uint64_t lit_until;
     Seq item, ammo, cursor;  // the item bar's steps, the ammo's, a menu cursor's
-    float cs_x, cs_y;        // the C-stick's push for a drag (where the camera hook isn't there), -1..1
-    uint64_t cs_until, frame_ns;
+    uint64_t frame_ns;       // elapsed time is used only for optional camera smoothing
     float w, h;              // the screen, pixels
     Layout layout, saved;
     // (the layout editor: the layout as it came into it last - opened, a profile loaded, saved here or New - and its HUD
@@ -1763,6 +1765,10 @@ void item_swipe_step(State &s, Finger &f, uint64_t now, float threshold) {
     const auto direction = touch_swipe::take(f.swipe, threshold, now, 170 * MS);
     if (direction == touch_swipe::Direction::Right) item_swipe(s, 1), haptics_tap();
     else if (direction == touch_swipe::Direction::Left) item_swipe(s, -1), haptics_tap();
+}
+// MH4G may have no menu flag. Navigation in that case must yield to an active hunt camera.
+bool menu_swipes(const State &s, bool camera_active) {
+    return s.visible && (s.menu || (g_game.menu < 0 && show(TB_MENU_SWIPE) && !camera_active));
 }
 void menu_swipe_step(State &s, Finger &f, uint64_t now) {
     if (s.cursor.n >= 2) return;
@@ -2006,16 +2012,6 @@ void panel_resize(State &s, float to, float ax, float ay) {
     panel_move(s, 0, 0);
 }
 
-// The buttons a tap holds down (Layout.hold) can be: those that press the game's buttons for as long as they are down -
-// not the attacks' pill or band (a part each), the stick, the d-pads, the menu pad, the arrows (steps), the settings,
-// touch screen, town and Lock-on buttons, nor the aim (a tap already holds it). The MHGU port's the same
-bool holdable(int i) {
-    if (i < 0 || i >= C_LAID) return false;
-    return !(i == C_ATTACK || i == C_CORNER || i == C_STICK || is_dpad(i) || i == C_MPAD || i == C_SETTINGS || i == C_LOCKON ||
-             i == C_MAPTOG ||
-             i == C_ITEML || i == C_ITEMR || i == C_RUNLOCK || i == C_AMMO_UP || i == C_AMMO_DOWN || i == C_RAIM ||
-             i == C_SCREEN || i == C_TOWN || i == C_DPAD_TOGGLE);
-}
 // A picture of the player's (Layout.image) can be on any control the editor moves (1.0.1: up to 1.0 the round buttons
 // alone, not the pill, the band, the stick, the d-pads, the menu pad nor the sprint lock's circle), and on the menu pad's
 // SELECT (1.0.2: it goes with the pad, its picture is its own; the tabs have none)
@@ -2122,6 +2118,25 @@ void unlatch(State &s, uint64_t which, const char *why) {
     s.latched &= ~which;
     fprintf(stderr, "[touch] held buttons let go (%s)\n", why);
 }
+// MHGUXX-Relink runtime/touch.c: one toggle per group of fingers, on the last release
+// over the original button. A cancelled touch or a slide off it leaves the previous state intact.
+void release_toggle(State &s, Finger &f, float x, float y) {
+    const int c = f.ctl;
+    if (f.done || !s.visible || s.edit || !holdable(c) || !(s.layout.hold >> c & 1)) return;
+    for (const Finger &other : s.f)
+        if (&other != &f && other.kind == F_TOGGLE && !other.done && other.ctl == c) return;
+    int part = 0;
+    if (hit(s.layout, x, y, s.w, s.h, &part, 1.22f, false, s.menu) != c || part != f.part) return;
+    const uint64_t bit = 1ull << c;
+    if (s.latched & bit) {
+        unlatch(s, bit, DEFS[c].key);
+    } else {
+        s.latched |= bit;
+        s.latch_btn[c] = finger_buttons(f);
+    }
+    recompute_held(s);
+}
+
 void hud_load(State &s);
 // (1.0.2) The map's button: the map the game draws on the main screen (the HUD's Area map) shown or hidden, as the editor's
 // Hide does (hud_map's fourth number in mh4u.ini, kept). While the game hasn't drawn it there since it started (the map is
@@ -2153,11 +2168,7 @@ void edit_begin(State &s) {
     s.saved = s.layout, s.epanel_open = g_epanel, s.rep_btn = -1;
     s.open_slot = s.layout.profile, s.prof_open = s.img_open = false, s.note_until = 0;
     s.base = s.layout, memcpy(s.base_hud, s.hud_at, sizeof s.base_hud);
-    for (Finger &f : s.f) f.kind = F_NONE;
-    s.dpad_shortcut = {};
-    s.stick_on = false, s.held = 0;
-    unlatch(s, ~0ull, "the editor");
-    run_end(s, "the editor");
+    touch_reset();  // drop pending taps and turns before editing the layout
     fprintf(stderr, "[touch] layout editor (profile %d)\n", s.layout.profile);
 }
 // ---- the game's HUD in the editor: its parts drag as a whole, each where the player wants it (Port::Hooks moves the
@@ -2583,6 +2594,8 @@ void edit_button(State &s, int i, const Rect *btn, uint64_t now, int again) {
     case E_HOLD:  // (a tap holds it down, the next lets it go: S13)
         if (holdable(c)) {
             s.layout.hold ^= 1ull << c;
+            edit_note(s, T((s.layout.hold >> c & 1) ? "Tap once to hold, tap again to release."
+                                                    : "Hold the button and lift to release."));
             fprintf(stderr, "[touch] layout editor: %s %s by a tap\n", DEFS[c].key, s.layout.hold >> c & 1 ? "held" : "no longer held");
         }
         break;
@@ -2965,8 +2978,10 @@ bool finger_event(const SDL_Event &e) {
         f->id = e.tfinger.fingerID, f->x = f->x0 = x, f->y = f->y0 = y, f->t0 = now, f->f0 = g_frames;
         f->from_group = f->kept_ctl = -1, f->mouse = e.tfinger.touchID == SDL_MOUSE_TOUCHID, f->join_ns = 0;
         f->cam_off = show(TB_CAMRIGHT) && x < s.w * .5f;  // (the camera from the right half only: S-CAM, 1.0.2)
-        for (Finger &g : s.f)  // (two fingers on the screen: neither's long press hides the controls)
-            if (&g != f && g.kind != F_NONE) g.multi = f->multi = true;
+        for (Finger &g : s.f) {
+            if (g.kind == F_CAMERA && !g.cam_off) f->cam_off = true;
+            if (g.kind != F_NONE) g.multi = f->multi = true;  // no long-press hide with two fingers
+        }
         if (!s.visible) {
             int part = 0;
             if (s.gear_only && hit(s.layout, x, y, s.w, s.h, &part, 1.22f, false, s.menu) == C_SETTINGS) {
@@ -3021,17 +3036,8 @@ bool finger_event(const SDL_Event &e) {
             if (c == C_ITEML || c == C_ITEMR) item_swipe(s, c == C_ITEMR ? 1 : -1), f->rep = now + 420 * MS;
             if (c == C_LOCKON) lock_toggle("the Lock-on button");  // (as it lands; lit while held, presses nothing)
             if (c == C_MAPTOG) map_toggle();
-            // (a button a tap holds down, Layout.hold: this tap holds it, what it presses now staying pressed after the
-            // finger lifts, lit; the next tap lets it go, and presses nothing more)
-            if ((s.layout.hold >> c & 1) && holdable(c)) {
-                if (s.latched >> c & 1) {
-                    unlatch(s, 1ull << c, DEFS[c].key);
-                    f->done = true;
-                } else {
-                    s.latched |= 1ull << c, s.latch_btn[c] = finger_buttons(*f);
-                    fprintf(stderr, "[touch] %s held by a tap (%llx)\n", DEFS[c].key, (unsigned long long)s.latch_btn[c]);
-                }
-            }
+            // Keep the A+X seam between separate attack buttons momentary.
+            if (holdable(c) && (s.layout.hold >> c & 1) && !(c == C_LIGHT && part)) f->kind = F_TOGGLE;
             if (c != C_MPAD || part) haptics_tap();  // (the menu pad: as it presses a direction, not as it is touched)
         } else if (item.in(x, y)) {
             f->kind = F_ITEM;
@@ -3064,21 +3070,32 @@ bool finger_event(const SDL_Event &e) {
         if (e.type != SDL_EVENT_FINGER_MOTION) f->kind = F_NONE;
         return true;
     }
+    if (f->kind == F_TOGGLE) {
+        if (e.type == SDL_EVENT_FINGER_UP) release_toggle(s, *f, x, y);
+        if (e.type != SDL_EVENT_FINGER_MOTION) f->kind = F_NONE;
+        return true;  // no minimum-press pulse on either tap
+    }
     if (f->kind == F_CHAT) {  // (a drag moves the chat button, a tap opens the chat)
         const bool up = e.type != SDL_EVENT_FINGER_MOTION;
         chat::bubble_finger(up, e.tfinger.x, e.tfinger.y);
         if (up) f->kind = F_NONE;
         return true;
     }
+    // SDL may deliver the last movement (or a whole flick) only on UP. Never use CANCEL coordinates.
+    const float dx = x - f->x, dy = y - f->y;
+    if (hypotf(x - f->x0, y - f->y0) > .025f * s.h) f->moved = true;
+    const bool aiming = f->kind == F_BUTTON && (f->ctl == C_RFIRE || f->ctl == C_RAIM) && f->moved && !f->done;
+    const bool camera_active = (f->kind == F_CAMERA || aiming) && Port::Hooks::CameraTurnActive();
+    const bool navigate = f->kind == F_CAMERA && menu_swipes(s, camera_active);
+    if ((e.type == SDL_EVENT_FINGER_MOTION || e.type == SDL_EVENT_FINGER_UP) &&
+        camera_active && !s.menu && (!f->cam_off || aiming)) {
+        s.cam_dx += dx;
+        s.cam_dy += dy;
+    }
     if (e.type == SDL_EVENT_FINGER_MOTION) {
-        float dx = x - f->x, dy = y - f->y;
-        if (hypotf(x - f->x0, y - f->y0) > .025f * s.h) f->moved = true;
-        if (f->kind == F_CAMERA && s.visible && (s.menu || show(TB_MENU_SWIPE))) {
+        if (navigate) {
             touch_swipe::add(f->swipe, dx, dy);
             menu_swipe_step(s, *f, now);
-        } else if (f->kind == F_CAMERA || (f->kind == F_BUTTON && (f->ctl == C_RFIRE || f->ctl == C_RAIM) && f->moved && !f->done)) {
-            if (f->kind != F_CAMERA || !f->cam_off)  // (show_camera_right_half: not one that landed on the left half)
-                s.cam_dx += dx, s.cam_dy += dy;  // (a drag on the shot or the aim aims while it is held)
         } else if (f->kind == F_STICK) {
             stick_to(s, x, y);
         } else if (f->kind == F_ITEM) {  // a swipe turns the bar, paced like a held item arrow
@@ -3093,7 +3110,7 @@ bool finger_event(const SDL_Event &e) {
                 f->part = part, recompute_held(s);
                 if (part) haptics_tap();
             }
-        } else if (f->kind == F_BUTTON && !f->done && f->from_group >= 0 && slide_both(s)) {  // onto another button: both
+        } else if (f->kind == F_BUTTON && !f->done && !aiming && f->from_group >= 0 && slide_both(s)) {  // onto another button: both
             slide_to(s, *f, x, y);
         } else if (f->kind == F_BUTTON && (f->ctl == C_ATTACK || f->ctl == C_CORNER)) {  // sliding along it: another part
             int part = 0, c = hit(s.layout, x, y, s.w, s.h, &part, 1.22f, false, s.menu);
@@ -3126,15 +3143,13 @@ bool finger_event(const SDL_Event &e) {
         f->x = x, f->y = y;
         return true;
     }
-    // up / cancelled. (Where the finger lifted counts too: a quick flick can come with no motion between its down and
-    // its up, and on the item bar that was a tap: the item used instead of the bar turned)
-    if (hypotf(x - f->x0, y - f->y0) > .025f * s.h) f->moved = true;
-    if (f->kind == F_CAMERA && s.visible && (s.menu || show(TB_MENU_SWIPE)) && e.type == SDL_EVENT_FINGER_UP) {
-        touch_swipe::add(f->swipe, x - f->x, y - f->y);
+    // up / cancelled
+    if (navigate && e.type == SDL_EVENT_FINGER_UP) {
+        touch_swipe::add(f->swipe, dx, dy);
         menu_swipe_step(s, *f, now);
     }
     if (f->kind == F_ITEM && e.type == SDL_EVENT_FINGER_UP && !f->done) {
-        touch_swipe::add(f->swipe, x - f->x, y - f->y);
+        touch_swipe::add(f->swipe, dx, dy);
         float step = .055f * s.h;
         // A quick flick can finish one partial step on release; the same time gate still applies.
         item_swipe_step(s, *f, now, step * .6f);
@@ -3194,15 +3209,20 @@ void frame_input(State &s, bool controller, UiInput &out) {
             said_ns = now, said_frames = g_frames;
         }
     }
-    // the game's state: a menu known to open or close takes over from the layout button
+    const bool camera_active = Port::Hooks::CameraTurnActive();
+    // A menu takes over input even when the camera has just run.
     if (g_game.menu >= 0 && g_game.menu != g_menu_known) g_menu_layout = g_game.menu == 1;
+    if (g_game.menu < 0 && camera_active) g_menu_layout = false;
     g_menu_known = g_game.menu;
     if (g_menu_layout != s.menu) {  // (a menu of the game's opened or closed: the menu pad comes or goes; fingers on what
         s.menu = g_menu_layout;     // it takes away let go, its taps and a drag's steps waiting are dropped)
         if (s.menu) g_menu_on_ns = now;
         else s.menu_off_ns = now;
+        unlatch(s, ~0ull, "game menu changed");
+        Port::Hooks::ClearCameraTurn();
+        s.cam_dx = s.cam_dy = s.cam_rest_x = s.cam_rest_y = 0;
         for (Finger &f : s.f) {
-            if (f.kind == F_BUTTON && !in_mode(f.ctl, s.menu)) f.done = true;
+            if (f.kind == F_TOGGLE || (f.kind == F_BUTTON && !in_mode(f.ctl, s.menu))) f.done = true;
             if (f.kind == F_CAMERA) f.swipe = {};
         }
         if (!s.menu) {
@@ -3213,6 +3233,8 @@ void frame_input(State &s, bool controller, UiInput &out) {
         recompute_held(s);
         if (g_set.debug) fprintf(stderr, "[touch] game menu %s\n", s.menu ? "open" : "closed");
     }
+    const bool navigate = menu_swipes(s, camera_active);
+    if (!navigate) s.cursor.n = s.cursor.phase = 0;
     // a long press on the item bar holds it open (its neighbours shown, as while L is held: a swipe meanwhile turns it,
     // lifting the finger closes it); a held arrow of the bar turns it again
     for (Finger &f : s.f) {
@@ -3226,7 +3248,10 @@ void frame_input(State &s, bool controller, UiInput &out) {
             haptics_tap();
         }
         if (f.kind == F_ITEM && !f.done) item_swipe_step(s, f, now, .055f * s.h);
-        if (f.kind == F_CAMERA && s.visible && (s.menu || show(TB_MENU_SWIPE))) menu_swipe_step(s, f, now);
+        if (f.kind == F_CAMERA) {
+            if (navigate) menu_swipe_step(s, f, now);
+            else f.swipe = {};
+        }
     }
     if (s.bar_open && !item_direct()) bar_close(s);  // (the bar gone: a menu, the hunt over)
     {  // the hooks hold the bar open for the long press
@@ -3267,7 +3292,7 @@ void frame_input(State &s, bool controller, UiInput &out) {
     // lock-on went off by itself after a mount, gu-native #220)
     {
         static uint64_t away_ns;
-        if (!Port::Hooks::LockOn() || Port::Hooks::CameraTurnActive() || g_game.place == 2) away_ns = 0;
+        if (!Port::Hooks::LockOn() || camera_active || g_game.place == 2) away_ns = 0;
         else if (!away_ns) away_ns = now;
         if (Port::Hooks::LockOn() && (!lock_on_allowed() || (away_ns && now - away_ns > 10000 * MS))) {
             Port::Hooks::SetLockOn(false);
@@ -3301,9 +3326,10 @@ void frame_input(State &s, bool controller, UiInput &out) {
                 CONTROLS_KEY[g_set.controls], (int)controller, s.user_hidden ? ", hidden by a long press" : "");
         if (!visible) {  // (what the fingers held lets go; a drag still turns the camera)
             for (Finger &f : s.f)
-                if (f.kind == F_BUTTON || f.kind == F_STICK || f.kind == F_ITEM) f.kind = F_NONE;
+                if (f.kind == F_BUTTON || f.kind == F_TOGGLE || f.kind == F_STICK || f.kind == F_ITEM) f.kind = F_NONE;
             if (s.bar_open) bar_close(s);
             s.stick_on = false;
+            s.aim_latch = 0;
             run_end(s, "the controls hidden");
             recompute_held(s);
         }
@@ -3319,8 +3345,14 @@ void frame_input(State &s, bool controller, UiInput &out) {
     // ranged layout's as the weapon goes, Run as a menu opens -, or no longer held by a tap; the pictures' window read
     // again now and then, for the pictures being added)
     if (s.latched && (!visible || s.edit)) unlatch(s, s.latched, !visible ? "the controls hidden" : "the editor"), recompute_held(s);
-    for (int i = 0; i < C_COUNT && s.latched; i++)
-        if ((s.latched >> i & 1) && (!in_mode(i, s.menu) || !(s.layout.hold >> i & 1))) unlatch(s, 1ull << i, DEFS[i].key), recompute_held(s);
+    for (int i = 0; i < C_LAID && s.latched; i++) {
+        if (!(s.latched >> i & 1)) continue;
+        if (!(s.layout.hold >> i & 1) || !in_mode(i, s.menu) || covered(s.layout, i, s.w, s.h) ||
+            (s.menu && under_mpad(s.layout, i, s.w, s.h))) {
+            unlatch(s, 1ull << i, DEFS[i].key);
+            recompute_held(s);
+        }
+    }
     if (s.edit && s.img_open && now - s.img_scan_ns > 1500 * MS) img_scan(s);
     for (Finger &f : s.f)  // (an attack slid onto from R joins it now: slide_lead)
         if (f.join_ns && f.kind == F_BUTTON && now >= f.join_ns && (!g_frames_fed || frames_ok(f.f0 + SLIDE_LEAD_FRAMES))) {
@@ -3328,13 +3360,16 @@ void frame_input(State &s, bool controller, UiInput &out) {
             if (g_set.debug) fprintf(stderr, "[touch] the attack joined R (%.0f ms after R)\n", (now - f.t0) / 1e6);
         }
     uint64_t b = pulse_buttons(s, now) | seq_buttons(s.item, now) | seq_buttons(s.ammo, now) | seq_buttons(s.cursor, now);
-    // the camera: by the angle dragged where the port's hook turns it, else as the C-stick, pushed by the drag's speed
-    float dt = s.frame_ns ? std::clamp((now - s.frame_ns) / 1e9f, .004f, .1f) : .016f;
-    s.frame_ns = now;
+    // MHGUXX-Relink / MHGU-Xth (XTH): distance in screen heights directly determines the turn.
+    // Drop motion while the hunt camera is away, including any unfinished smoothing.
+    const bool turn = camera_active && s.h > 0 && !s.edit && !s.menu;
+    if (!turn) out.cam_yaw = out.cam_pitch = 0;  // the UI can have more than one update before input is taken
+    const float dt = s.frame_ns ? std::clamp((now - s.frame_ns) / 1e9f, .004f, .1f) : .016f;
+    s.frame_ns = turn ? now : 0;
     // (the drag's turn smoothed, camera_smooth: what the fingers drag goes to the camera over a moment, none of it lost,
     // and a turn glides to a stop after the finger does; GU#244's ask, the owner's call for 1.0.1, off by default. Not the
     // gyro's, added below as it comes)
-    if (g_set.smooth > 0 && !s.edit) {
+    if (g_set.smooth > 0 && turn) {
         s.cam_rest_x += s.cam_dx, s.cam_rest_y += s.cam_dy;
         const float k = 1.0f - expf(-dt / cam_smooth_tau(g_set.smooth));
         s.cam_dx = s.cam_rest_x * k, s.cam_dy = s.cam_rest_y * k;
@@ -3368,35 +3403,22 @@ void frame_input(State &s, bool controller, UiInput &out) {
         const bool aiming = g_ranged && g_game.weapon_drawn == 1 && !s.menu && !s.edit &&
                             (((s.held | controls_buttons()) & aim) || s.bow_aim);
         float right = 0, up = 0;
-        if (controls_gyro(aiming, &right, &up) && s.h > 0 && g_set.camera > 0) {
-            const float px = s.h / (CAMERA_DEGREES * g_set.camera);
-            s.cam_dx += right * px, s.cam_dy -= up * px;
+        if (controls_gyro(aiming, &right, &up) && turn) {
+            out.cam_yaw += right;
+            out.cam_pitch += up;
         }
     }
-    if (s.h > 0 && !s.edit) {
-        if (Port::Hooks::CameraTurnActive()) {
-            float k = CAMERA_DEGREES * g_set.camera / s.h;
-            out.cam_yaw += s.cam_dx * k, out.cam_pitch -= s.cam_dy * k;
-            s.cs_x = s.cs_y = 0, s.cs_until = 0;
-        } else if (s.cam_dx != 0 || s.cam_dy != 0) {
-            // (full at a screen height a second; the least push past the game's own dead zone)
-            float vx = s.cam_dx / dt / s.h * g_set.camera, vy = -s.cam_dy / dt / s.h * g_set.camera, m = hypotf(vx, vy);
-            float push = m < .02f ? 0 : .3f + .7f * std::min(1.0f, m / 1.0f);
-            s.cs_x = m > 0 ? vx / m * push : 0, s.cs_y = m > 0 ? vy / m * push : 0;
-            s.cs_until = now + 70 * MS;
-        } else if (now > s.cs_until) {
-            s.cs_x = s.cs_y = 0;
-        }
-        if (s.cs_x != 0 || s.cs_y != 0)
-            out.cstick_x = (int16_t)std::clamp(s.cs_x * 156.0f, -156.0f, 156.0f),
-            out.cstick_y = (int16_t)std::clamp(s.cs_y * 156.0f, -156.0f, 156.0f);
+    if (turn) {
+        const float degrees_per_pixel = CAMERA_DEGREES * g_set.camera / s.h;
+        out.cam_yaw += s.cam_dx * degrees_per_pixel;
+        out.cam_pitch -= s.cam_dy * degrees_per_pixel;
     }
     s.cam_dx = s.cam_dy = 0;
     // The stick's locked run ends once a run can't go on: show_stick_run turned off, a menu of the game's open, the
     // controls hidden or in the editor, the weapon out, the hunter not played (away from a town and from the quest camera:
     // a cutscene, a cart, the quest's end; not a stall of the game's: PLAY_STALL)
     bool stick_run = show(TB_STICKRUN);
-    bool quest_cam = Port::Hooks::CameraTurnActive();
+    bool quest_cam = camera_active;
     if (quest_cam) s.quest_cam_ns = now, s.quest_cam_frame = g_frames;
     else quest_cam = g_frames_fed && s.quest_cam_ns && now - s.quest_cam_ns < PLAY_STALL && g_frames - s.quest_cam_frame < PLAY_FRAMES;
     bool played = g_game.place == 1 || (g_game.place == 2 && quest_cam) || g_game.place < 0;
@@ -4458,7 +4480,7 @@ void control_face(ImDrawList *dl, ImFont *font, const Layout &l, int i, float w,
 void control(ImDrawList *dl, ImFont *font, const Layout &l, int i, float w, float h, const State &s, float a) {
     control_face(dl, font, l, i, w, h, s, a);
     bool held = (s.latched >> i & 1) != 0;
-    if ((l.hold >> i & 1) && holdable(i) && (s.edit || (held && !pic_of(l, i)))) hold_mark(dl, place(l, i, w, h), held && !s.edit, a);
+    if ((l.hold >> i & 1) && holdable(i) && (s.edit || held)) hold_mark(dl, place(l, i, w, h), held && !s.edit, a);
 }
 
 // a plate in the game's window style: wine-dark, a black edge, red and green rules top and bottom
@@ -4943,7 +4965,7 @@ void draw_editor(ImDrawList *dl, ImFont *font, ImFont *title, const State &s, fl
     char prof_label[64];
     snprintf(prof_label, sizeof prof_label, T(s.layout.kind == KIND_EMU ? "Profile %d: emulator style" : "Profile %d: ours"), s.layout.profile);
     const char *const LABEL[E_COUNT] = {"-", "+", shown_hidden ? "Show" : "Hide", "Reset",
-                                        ctl >= 0 && (s.layout.hold >> ctl & 1) ? "Hold: On" : "Hold: Off", "Picture", prof_label,
+                                        holdable(ctl) && (s.layout.hold >> ctl & 1) ? "Toggle" : "Hold", "Picture", prof_label,
                                         "Attacks: buttons",
                                         "Defaults", "Cancel", "Save"};
     for (int i = 0; i < E_COUNT; i++) {
@@ -5167,7 +5189,10 @@ void touch_reset() {
     s.use_until = s.use_at = 0;
     s.stick_on = false, s.held = 0, s.cam_dx = s.cam_dy = 0, s.pinch = false, s.run = false;
     s.run_lock = s.run_free = s.run_armed = s.run_over = false;
-    s.cs_x = s.cs_y = 0;
+    s.aim_latch = 0;
+    s.cam_rest_x = s.cam_rest_y = 0;
+    s.frame_ns = 0;
+    Port::Hooks::ClearCameraTurn();
     unlatch(s, ~0ull, "every finger let go of");
 }
 
@@ -5291,12 +5316,13 @@ void touch_set_setting(const std::string &key, const std::string &value) {
     } else if (key == "opacity") {
         g_set.opacity = std::clamp(x, .2f, 1.0f);
     } else if (key == "camera_speed") {
-        g_set.camera = std::clamp(x, .2f, 5.0f);
+        g_set.camera = std::isfinite(x) ? std::clamp(x, .2f, 5.0f) : 1.0f;
     } else if (key == "camera_smooth") {
-        g_set.smooth = std::clamp(x, 0.0f, 1.0f);
+        g_set.smooth = std::isfinite(x) ? std::clamp(x, 0.0f, 1.0f) : 0.0f;
     } else if (key == "attack_style") {
         s.layout.style = STYLE_SEPARATE;
     } else if (const int k = combo_key(key)) {  // (the layout in use's, and its profile's file: below)
+        unlatch(s, 1ull << (C_COMBO + k - 1), "combo changed");
         s.layout.combo[k - 1] = combo_mask(value), s.layout.has_combos = true, combo_changed = true;
         publish(s.layout);
     } else if (!key.compare(0, 5, "show_")) {
@@ -5308,7 +5334,7 @@ void touch_set_setting(const std::string &key, const std::string &value) {
     if (!known) return;
     if (!s.edit) s.saved = s.layout;  // (the editor, when it opens, starts from here)
     for (Finger &f : s.f)  // (a control gone from under a finger lets go of it)
-        if (f.kind == F_BUTTON) f.done = true;
+        if (f.kind == F_BUTTON || f.kind == F_TOGGLE) f.done = true;
     recompute_held(s);
     save_layout(s.edit ? s.saved : s.layout);
     if (combo_changed && !s.edit) {  // (the combined buttons are the profile's: its file too, 1.0.2)
@@ -5470,7 +5496,7 @@ void touch_emu_show(const std::string &key, bool on) {
         s.saved = s.layout;
         publish(s.layout);
         for (Finger &f : s.f)  // (a control gone from under a finger lets go of it)
-            if (f.kind == F_BUTTON) f.done = true;
+            if (f.kind == F_BUTTON || f.kind == F_TOGGLE) f.done = true;
         recompute_held(s);
         save_layout(s.layout);
         float hud[HUD_N][HUD_V];

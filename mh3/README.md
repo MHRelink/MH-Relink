@@ -82,7 +82,11 @@ Talk with other players and ask for help in the community's [Discord](https://di
   hunter's name, the map, the items, the ammo), each part's frame right on it at any screen shape, and **HUD size** from
   60 to 100 %. At 4:3 and with any field of view the HUD stays whole and in its place
 - **10 control profiles** (the app's own layout, or an emulator-like one), exported and imported as a `.zip`;
-  **15 combined buttons** per profile; buttons that stay pressed (**Hold**), and **your own pictures** on the buttons
+  **15 combined buttons** per profile and **your own pictures** on the buttons
+- **Toggle** keeps a button pressed between taps. Long-press the gear, select a game button or combo, tap **Hold** to
+  switch to **Toggle** and save. Tap once to hold it and again to release it. Lift outside the button to cancel a tap.
+- Drag an empty area to turn the hunt camera directly. Under **Controls**, adjust **Touch camera speed** from 0.2x
+  to 5.0x. At 1.0x, a horizontal drag the height of the screen turns the camera about 92 degrees.
 - **Aim with the gyroscope** while a bowgun aims; the camera on the right half only; a floating stick; hide the controls
   with a long press on an empty place
 - **The phone's keyboard** for your hunter's name and the chat

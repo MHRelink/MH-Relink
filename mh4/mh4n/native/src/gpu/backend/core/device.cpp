@@ -11,6 +11,7 @@
 
 #include "gpu/backend/core/impl.h"
 #include "gpu/backend/driver_hooks.h"
+#include "mh4n/android_abi.h"
 #include "mh4n/log.h"
 #include "mh4n/spirv_target.h"
 
@@ -478,7 +479,9 @@ Result<std::shared_ptr<Backend>> CreateBackend(std::shared_ptr<Instance> instanc
     if (!combined.ok()) {
         return Error{combined.error()};
     }
-    const CapabilityMask mask = *combined;
+    // Android's x86 Vulkan bridge can advertise 1.3 and still fault in vkGetSemaphoreCounterValue.
+    // Use the existing fence path on translated ARM builds, preserving the caller's other masks.
+    const CapabilityMask mask = AndroidArmTranslation() ? (*combined).With(Cap::Timeline) : *combined;
 
     // Every physical device, in the order of vkEnumeratePhysicalDevices on the instance.
     u32 count = 0;

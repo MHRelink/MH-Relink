@@ -121,8 +121,8 @@ partida se copia a mano.
   emulador** (A, B, X e Y en rombo, la cruceta, los gatillos, START y SELECT, cada uno aprieta solo su botón). En el
   editor, **Perfil**; o engranaje, **Controles**, **Perfiles de controles**. Se guardan en la carpeta `layout profiles`
   de tu carpeta de partidas, y tu diseño de antes es el perfil 1. Diseñado por tabarong
-- **Botones que quedan apretados:** en el editor, toca un botón y activa **Mantener**: un toque lo deja apretado, el
-  siguiente lo suelta
+- Mantén pulsado el engranaje, elige un botón o una combinación, toca **Mantener** para cambiar a **Alternar** y
+  guarda. Un toque deja el botón pulsado y el siguiente lo suelta. Levanta el dedo fuera del botón para cancelar el toque.
 - **Tus propias imágenes en los botones:** en el editor, toca un control y elige **Imagen** (agrégalas ahí con **Agregar
   imágenes**, o en el engranaje, **Controles**, **Controles táctiles**, **Imágenes de los botones**). Todo control que
   ubica el editor acepta una, la base y el centro de la palanca cada uno la suya (**Para: base / centro**), y tu imagen es
@@ -157,8 +157,10 @@ partida se copia a mano.
 - **El área táctil de la barra de objetos:** en el editor, toca la barra de objetos y usa - / + (o pellizca) para agrandar
   o achicar la zona donde un toque usa el objeto y un deslizamiento gira la barra (la barra en sí es la del juego)
 - El teclado de tu teléfono para el nombre de tu cazador y el chat
-- Vibración al tocar, opacidad y velocidad de la cámara ajustables, y **Suavizado de la cámara** (engranaje, **Controles**,
-  apagado por defecto): el giro de la cámara al arrastrar entra de a poco, y llega entero
+- Desliza el dedo por una zona vacía para girar la cámara de caza. En **Controles**, ajusta **Velocidad de la cámara
+  táctil** de 0,2x a 5,0x. A 1,0x, un desplazamiento horizontal igual a la altura de la pantalla gira la cámara unos 92 grados.
+- Vibración al tocar, opacidad ajustable y **Suavizado de la cámara** opcional. El suavizado reparte el mismo giro
+  entre varios fotogramas.
 
 ### Mandos y teclado
 

@@ -27,6 +27,9 @@ class MH3GJapaneseMappingTests(unittest.TestCase):
         self.assertEqual(self.version["code_sha1"], "e423ebb70e0fc07827597db25eee472f71a97bb7")
         self.assertEqual(game_version.segments(self.version)["text"], (0x00100000, 0x009F49A0))
         self.assertEqual(self.shifts.translate(0x00267104), 0x002660F0)
+        self.assertEqual(self.shifts.translate(0x0026766C), 0x00266658)
+        for byte in (0, 6 * 40 - 1):
+            self.assertEqual(self.shifts.translate(0x00C3BA80 + byte), 0x00C31BE8 + byte)
         self.assertEqual(self.shifts.translate(0x008AFC28), 0x008A5D48)
 
     def test_port_map_is_composed_with_japanese_shifts(self) -> None:

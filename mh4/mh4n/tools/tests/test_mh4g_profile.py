@@ -29,7 +29,8 @@ class MH4GProfileTest(unittest.TestCase):
             _, actual_hooks, actual_tunables = build_game.translate_tables(version, {}, hooks, tunables)
         self.assertEqual(actual_hooks, {0x0062D8C0: "sMain::updateFrameTiming",
                                         0x00ADE220: "sMhMain::frame",
-                                        0x00ACF458: "nLayout::objectConstants"})
+                                        0x00ACF458: "nLayout::objectConstants",
+                                        0x00BE2F70: "sMhCamera::turnByInput"})
         self.assertEqual(actual_tunables, {})
         with self.assertRaises(game_version.VersionError):
             game_version.port_table(version, [(0x006442F8, "timing")])
@@ -40,6 +41,7 @@ class MH4GProfileTest(unittest.TestCase):
         version = game_version.find("jpn_mh4g_v120_cn", game_version.load_versions())
         hooks = {0x006442F8: "sMain::updateFrameTiming", 0x00AF5250: "sMhMain::frame",
                  0x00AE65A4: "nLayout::objectConstants",
+                 0x00BFCFD8: "sMhCamera::turnByInput",
                  0x1234: "unverified"}
         legacy = dict(version)
         del legacy["native_hooks"]
@@ -61,6 +63,12 @@ class MH4GProfileTest(unittest.TestCase):
         self.assertEqual(shifts.translate(0x00AF5250), 0x00ADE220)
         self.assertIsNone(shifts.translate(0x00AF524C))
         self.assertIsNone(shifts.translate(0x00AF5254))
+
+    def test_japanese_camera_function_and_caller_share_the_same_shift(self):
+        version = game_version.find("jpn_mh4g_v120_cn", game_version.load_versions())
+        shifts = version_map.Shifts.load(str(Path(game_version.ROOT) / version["shifts"]))
+        for addr in (0x00BFCFD8, 0x00BFCFD8 + 0x310 - 4, 0x00C0095C):
+            self.assertEqual(shifts.translate(addr), addr - 0x1A068)
 
     def test_usa_tables_remain_unchanged(self):
         usa = game_version.find("usa_v130", game_version.load_versions())

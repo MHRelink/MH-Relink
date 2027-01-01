@@ -195,6 +195,7 @@ void bring_back() {
 }
 
 void begin(const kb::Request& r) {
+    ui_reset_input();
     g = Session{};
     g.active = true;
     g.serial = r.serial;

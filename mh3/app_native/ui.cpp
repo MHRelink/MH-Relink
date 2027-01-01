@@ -41,15 +41,19 @@ const char* first_font(std::initializer_list<const char*> paths) {
     return nullptr;
 }
 
-// The town's list or large touch screen came up: what the fingers held on the touch controls lets go (their ups go to
-// town.cpp now); the settings over them close the list
-void town_watch() {
+// A control may never receive its finger-up event once another screen takes over.
+void update_touch_input(int width, int height, const UiScreens& screens, bool controller) {
     static bool was = false;
     if (g_settings_open) town_close();
     if (g_settings_open) weapon_tree_close();  // (1.0.2: the Smithy's weapon tree, weapon_tree_ui.h: the same)
-    const bool busy = town_busy() || weapon_tree_is_open();
-    if (busy && !was) touch_reset();
+    const bool busy = ui_menu_up() || town_busy() || weapon_tree_is_open() || settings_panel_thanks_open();
+    if (busy && !was) ui_reset_input();
     was = busy;
+    if (busy) return;
+    UiInput in;
+    in.cam_yaw = g_input.cam_yaw, in.cam_pitch = g_input.cam_pitch;
+    touch_frame(width, height, screens, controller, in);
+    g_input = in;
 }
 
 // Whether the window can take a frame of the menus now. SDL marks it minimized as the app goes to the background
@@ -248,9 +252,10 @@ bool ui_event(const SDL_Event& e, const UiScreens& screens) {
         return true;
     }
     switch (e.type) {
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
     case SDL_EVENT_DID_ENTER_BACKGROUND:
-        touch_reset();  // (every finger gone: their ups will not come)
+        ui_reset_input();  // (every finger gone: their ups will not come)
         return false;
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
@@ -277,9 +282,6 @@ void ui_frame(int width, int height, const UiScreens& screens, bool controller) 
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     // this frame's buttons and sticks (the camera's turn adds up until ui_take_input hands it over)
-    UiInput in;
-    in.cam_yaw = g_input.cam_yaw, in.cam_pitch = g_input.cam_pitch;
-    town_watch();
     // (under the settings: none; under the town's list and large touch screen neither: town.h. The chat window afloat is
     // no menu here: the game goes on under it with all of these, 1.0.2)
     const bool thanks = settings_panel_thanks_open();
@@ -287,7 +289,7 @@ void ui_frame(int width, int height, const UiScreens& screens, bool controller) 
     if (!menu && !thanks) hunt_numbers_draw(screens.top);  // (1.0.1: damage numbers, under the controls)
     if (!menu && !thanks) hunt_bars_draw(screens.top);     // (1.0.1: the monsters' health bars, the same)
     if (!menu && !thanks) quick_items_draw_stand_in();     // (1.0.1.1: the quick items' stand-in, the editor's)
-    if (!menu && !town_busy() && !weapon_tree_is_open() && !thanks) touch_frame(width, height, screens, controller, in);
+    update_touch_input(width, height, screens, controller);
     if (!menu && !thanks) town_frame(width, height, controller);
     if (!menu && !thanks) weapon_tree_frame(width, height, controller);  // (1.0.2: the Smithy's weapon tree)
     game_keyboard_frame(width, height, g_settings_open);
@@ -295,7 +297,6 @@ void ui_frame(int width, int height, const UiScreens& screens, bool controller) 
     pc_input_frame(width, height);  // (the list of the controls; the first starts' line)
 #endif
     settings_panel(&g_settings_open);  // (also the FPS counter, while it is on)
-    g_input = in;
     ImGui::Render();
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_renderer);
 }
@@ -314,15 +315,15 @@ void ui_update(int width, int height, const UiScreens& screens, bool controller)
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
-    UiInput in;
-    in.cam_yaw = g_input.cam_yaw, in.cam_pitch = g_input.cam_pitch;
-    town_watch();
-    if ((!g_settings_open || settings_panel_chat_floating()) && !town_busy() && !weapon_tree_is_open() && !settings_panel_thanks_open())
-        touch_frame(width, height, screens, controller, in);
+    update_touch_input(width, height, screens, controller);
     game_keyboard_frame(width, height, g_settings_open);
     settings_panel(&g_settings_open);
-    g_input = in;
     ImGui::EndFrame();
+}
+
+void ui_reset_input() {
+    g_input = {};
+    touch_reset();
 }
 
 UiInput ui_take_input() {
@@ -358,7 +359,7 @@ void ui_open_settings() {
     }
     if (g_settings_open) return;
     g_settings_open = true;
-    touch_reset();  // (what the fingers held lets go: the settings take the screen)
+    ui_reset_input();
     std::fprintf(stderr, "[Info] App: settings\n");
 }
 

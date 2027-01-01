@@ -383,7 +383,7 @@ public class GameFolderActivity extends Activity {
             es ? "Tu carpeta" : LauncherLocale.text("Your folder"),
             es ? "├─ el juego (.3ds o .cci)" : LauncherLocale.text("├─ the game (.3ds or .cci)"),
             es ? "├─ su actualización (.cia)" : LauncherLocale.text("├─ its matching update (.cia)"),
-            bundledLibrary().isFile() ? LauncherLocale.text("├─ code included (except EUR)", "├─ código incluido (excepto EUR)")
+            bundledLibrary().isFile() ? LauncherLocale.text("├─ game code included", "├─ código del juego incluido")
                     : "├─ " + LIBRARY + "  (+ .id)",
             es ? "└─ mods (si quieres)" : LauncherLocale.text("└─ mods (if you like)"),
             "     " + GameProfile.TITLE,
@@ -436,10 +436,13 @@ public class GameFolderActivity extends Activity {
         right.setPadding(dp(18), 0, 0, 0);
         right.addView(text(es ? "QUÉ TIENE QUE SER CADA UNO" : LauncherLocale.text("WHAT EACH ONE MUST BE"), 13, GOLD, true));
         TextView notes = text(bundledLibrary().isFile()
-                ? LauncherLocale.text("• Choose the folder with your decrypted game and matching update. Mods are optional.\n"
-                        + "• Code is included for MH4U USA 1.3 and MH4G Japan 1.2 CN. Build EUR separately.",
-                        "• Elige la carpeta con el juego y su actualización descifrados. Los mods son opcionales.\n"
-                        + "• Incluye código de MH4U EE. UU. 1.3 y MH4G Japón 1.2 CN. Crea el de EUR aparte.")
+                ? LauncherLocale.text("• Choose the folder with your decrypted game and matching update. Mods are optional.",
+                        "• Elige la carpeta con el juego y su actualización descifrados. Los mods son opcionales.")
+                  + "\n• " + (GameProfile.PROFILE.equals("mh4g")
+                        ? LauncherLocale.text("Code for MH4G Japan 1.2 CN is included.",
+                                "Se incluye el código de MH4G Japón 1.2 CN.")
+                        : LauncherLocale.text("Code for MH4U USA 1.3 is included. Build EUR separately.",
+                                "Se incluye el código de MH4U EE. UU. 1.3. Crea el de EUR aparte."))
                 : es ? "• El juego " + GameProfile.NAME + " y su actualización, de la misma región, descifrados, de tu propia copia. Cualquier nombre.\n"
                   + "• " + LIBRARY + ": se crea una sola vez, en este teléfono (Crear en este teléfono) o en una PC con la herramienta de la guía.\n"
                   + "• mods: opcional, por ejemplo el mod de una sola pantalla.\n"

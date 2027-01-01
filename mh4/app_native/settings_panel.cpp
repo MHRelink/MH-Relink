@@ -3318,7 +3318,7 @@ void rows_controls_50(std::vector<Row>& r) {
     Row row;
     char text[32];
     snprintf(text, sizeof text, "%.2fx", s.draft.camera);
-    row.id = "touch.camera", row.title = tr("Camera speed"), row.key = "camera_speed", row.value = text;
+    row.id = "touch.camera", row.title = tr("Touch camera speed"), row.key = "camera_speed", row.value = text;
     row.number = true;
     row.adjust = [](int d) { s.draft.camera = std::clamp(std::round((s.draft.camera + d * .05f) * 20) / 20.f, .2f, 5.f); };
     r.push_back(std::move(row));
@@ -5216,7 +5216,8 @@ const Help HELP[] = {
     {"controls", "Auto: they show while no controller is connected. Never: only the settings button stays.",
      "Automático: se ven mientras no haya un mando conectado. Nunca: solo queda el botón de opciones."},
     {"opacity", "How solid the touch controls look.", "Qué tan sólidos se ven los controles táctiles."},
-    {"camera_speed", "How far the camera turns for a drag.", "Cuánto gira la cámara al arrastrar."},
+    {"camera_speed", "Drag to turn the hunt camera directly. At 1.0x, dragging horizontally by the height of the screen turns it about 92 degrees.",
+     "Desliza el dedo para girar la cámara de caza. A 1,0x, un desplazamiento horizontal igual a la altura de la pantalla gira la cámara unos 92 grados."},
     {"camera_smooth", "The camera follows your drag over a moment instead of at once, and glides to a stop after your finger does: a steadier turn. Higher is smoother, and a little slower to answer. Off: as before.",
      "La cámara sigue tu arrastre en un momento en vez de al instante, y frena suave después de tu dedo: un giro más parejo. Más alto es más suave, y responde un poco más tarde. No: como antes."},
     {"editor", "Move and resize each control: drag one, pinch it or use - and + for its size, then Save. Holding the settings button opens it too.",
@@ -5256,8 +5257,8 @@ const Help HELP[] = {
      "Un botón propio del port, en la herrería mientras muestra un arma (Forjar, Mejorar): un toque abre el árbol de esa arma, con las que tienes y la equipada, las anteriores y las siguientes como ?. El clic de la palanca derecha también lo abre. Muévelo o agrándalo con Personalizar controles y HUD."},  // (1.0.2, the MHGU port's ShowWeaponTree)
     {"show_floating_stick", "On: the movement stick stays hidden at rest and appears under your thumb when you touch near its fixed place; it hides again when you lift. Off: it stays visible at its fixed place.",
      "Activado: la palanca de movimiento permanece oculta en reposo y aparece bajo el pulgar al tocar cerca de su lugar fijo; vuelve a ocultarse al levantarlo. Desactivado: permanece visible en su lugar fijo."},
-    {"show_menu_swipe", "On: swipe an empty part of the screen to move menus and shop lists; swiping the item bar scrolls it at a steady pace. Empty-area swipes send direction buttons instead of turning the camera. Off: empty-area drags turn the camera; the item bar still scrolls.",
-     "Activado: desliza sobre una zona vacía para mover los menús y las listas de las tiendas; desliza la barra de objetos para recorrerla a velocidad constante. Los deslizamientos en zonas vacías envían direcciones en vez de girar la cámara. Desactivado: esos arrastres giran la cámara; la barra de objetos sigue desplazándose."},
+    {"show_menu_swipe", "Also use swipes for menu navigation when the game cannot identify a menu and the hunt camera is inactive. Detected menus and the item bar keep their usual swipe controls.",
+     "Permite deslizar para navegar si el juego no reconoce el menú y la cámara de caza está inactiva. Los menús detectados y la barra de objetos conservan sus gestos habituales."},
     {"show_stick_run", "On: push the movement stick past its edge to run, as before. Slide it up onto the small circle with a padlock that shows above it, which lights up, and lift your thumb there: the run locks and the hunter keeps running forward (steer with the camera), until you touch the stick or the circle again, draw the weapon or open a menu. Off: the stick only walks, and a Run button shows above the attacks instead: it runs while held.",
      "Activado: empuja la palanca de movimiento más allá de su borde para correr, como siempre. Deslízala hacia arriba hasta el círculo chico con un candado que aparece encima, que se ilumina, y levanta el pulgar ahí: la carrera se fija y el cazador sigue corriendo hacia adelante (giras con la cámara), hasta que vuelvas a tocar la palanca o el círculo, desenvaines o abras un menú. Desactivado: la palanca solo camina, y aparece un botón Correr sobre los ataques: corre mientras lo mantienes."},
     {"show_guard_slide", "With Slide between buttons off: with the weapon out, a thumb that lands on Guard and slides onto the attacks keeps guarding (R held), for the moves that need R and an attack together, like a lance's counter or a shield's thrust. Off: the slide lets go of R. With Slide between buttons on, every slide keeps both.",

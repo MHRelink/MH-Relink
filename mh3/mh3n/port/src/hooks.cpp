@@ -4203,6 +4203,9 @@ std::vector<std::string> Install(const RCodeInfo& info) {
             log.push_back("MH3G Japan ACG: single screen disabled: could not install all three GUI hooks");
             return log;
         }
+        log.emplace_back(Mh3uQol::InstallJapaneseCamera(info)
+                             ? "MH3G Japan ACG: direct hunt camera enabled (002660F0)"
+                             : "MH3G Japan ACG: no matching camera hook; rebuild the game library");
         const Hook regional[] = {
             {0x005899d0, "sMain::updateFrameTiming", Mh3gFeatureFrame},
             {0x002d95cc, "mh3u:sEnemyNet::receive", Mh3uOnline::EmReceive},
@@ -4783,10 +4786,14 @@ bool QuestOverlayChoice::Update(double time, bool panels, int map_slot, bool map
 // ---- For MH3U's gameplay features (mh3u_qol.cpp): the state the app reads through this file's functions ----------
 namespace Port::Hooks {
 
-void Mh3uTakeCameraTurn(double* yaw_degrees, double* pitch_degrees) {
+// False on the first frame after a cutscene, pause or loading screen. Discard old turns and fractions.
+bool Mh3uTakeCameraTurn(double* yaw_degrees, double* pitch_degrees) {
+    const bool active = CameraTurnActive();
+    if (!active) ClearCameraTurn();
     *yaw_degrees = camera_turn_yaw.exchange(0.0);
     *pitch_degrees = camera_turn_pitch.exchange(0.0);
     camera_hook_ran_at.store(SteadyNs(), std::memory_order_relaxed);
+    return active;
 }
 
 void Mh3uLockFollowed() {

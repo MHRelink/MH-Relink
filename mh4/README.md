@@ -132,7 +132,8 @@ in and out by hand.
   stick's click) opens that weapon's tree: the ones you have (box or equipped), the ones before them, and the next step
   from each as "?". Read-only, names in the game's language. **Weapon tree button** under **Buttons on the screen**
   takes the button away
-- **Buttons that stay pressed:** in the editor, tap a button and turn on **Hold**: a tap holds it down, the next lets go
+- **Toggle** keeps a button pressed between taps. Long-press the gear, select a game button or combo, tap **Hold** to
+  switch to **Toggle** and save. Tap once to hold it and again to release it. Lift outside the button to cancel a tap.
 - **Your own button pictures:** in the editor, tap a control and choose **Picture** (add them there with **Add pictures**,
   or gear, **Controls**, **Touch controls**, **Button images**). Every control the editor places takes one, the stick's
   base and knob each their own (**For: base / knob**), and your picture is the control's whole look: only your PNG is
@@ -151,8 +152,10 @@ in and out by hand.
 - **The item bar's touch area:** in the editor, tap the item bar and use - / + (or pinch) to make the area where a tap uses
   the item and a swipe turns the bar bigger or smaller (the bar itself is the game's)
 - Your phone's keyboard for your hunter's name and the chat
-- Vibration on touch, adjustable opacity and camera speed, and **Camera smoothing** (gear, **Controls**, off by default):
-  a drag's turn of the camera eased in, the whole turn still given
+- Drag an empty area to turn the hunt camera directly. Under **Controls**, adjust **Touch camera speed** from 0.2x
+  to 5.0x. At 1.0x, a horizontal drag the height of the screen turns the camera about 92 degrees.
+- Vibration on touch, adjustable opacity and optional **Camera smoothing**. Smoothing spreads the same turn over
+  several frames.
 
 ### Controllers and keyboard
 

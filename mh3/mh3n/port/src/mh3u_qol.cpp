@@ -32,6 +32,7 @@
 // the page takes the frame's time off and ends at 0, D + 2 the page's sub-state (0 the menu, 1 the items), D + 0x3076 the
 // option chosen (1 Send to Item Box), the lists at D + 0x30bc and D + 0x317c (48 x {u16 item, s16 count}).
 #include "mh3u_qol.h"
+#include "mh3g_jpn.h"
 
 #include "hooks.h"
 #include "platform.h"
@@ -62,7 +63,7 @@ extern "C" {
 
 namespace Port::Hooks {
 // (hooks.cpp: the state the app reads through hooks.h, set here for MH3U)
-void Mh3uTakeCameraTurn(double* yaw_degrees, double* pitch_degrees);
+bool Mh3uTakeCameraTurn(double* yaw_degrees, double* pitch_degrees);
 void Mh3uLockFollowed();
 void Mh3uTargetCam(int monster);
 std::uint32_t Mh3uHostTriggers();
@@ -274,8 +275,9 @@ u32 AddPitch(u32 pitch, int delta) {
 }
 
 /// This console's hunter (its unit), or 0.
-u32 LocalHunter(RCtx* ctx) {
-    const u32 game = rd32(ctx, SGAME), players = rd32(ctx, SPLAYER);
+u32 LocalHunter(RCtx* ctx, bool japanese = false) {
+    const u32 game = rd32(ctx, japanese ? Mh3u::Jpn::Global(SGAME) : SGAME);
+    const u32 players = rd32(ctx, japanese ? Mh3u::Jpn::Global(SPLAYER) : SPLAYER);
     if (!HeapPointer(game) || !HeapPointer(players)) return 0;
     const s8 n = static_cast<s8>(rd8(ctx, game + SGAME_PLAYER));
     if (n < 0 || static_cast<u32>(n) >= PLAYER_COUNT) return 0;
@@ -437,6 +439,7 @@ constexpr float HEIGHT_DEGREES = 12.0f;    // a height a turn of so many degrees
 constexpr float HEIGHT_UP = 1.0f;          // a turn up (+) goes down the table (+1: the eye lower, looking up), as the
                                            // game's camera up does on land (action 1) and its pitch up under water
 struct LandHeights {
+    u32 table = HEIGHTS;                   // selected at boot, including for restoration of interpolated entries
     bool read = false, ok = false;         // the table's values read (once: the game sets them at its start)
     float v[HEIGHT_COUNT][3] = {};         // each height's eye, distance and look
     float angle[HEIGHT_COUNT] = {};        // the eye's angle over the hunter at each (degrees)
@@ -449,7 +452,7 @@ LandHeights land;
 /// The game's own values back in the entry written last.
 void LandRestore(RCtx* ctx) {
     if (land.written < 0) return;
-    const u32 entry = HEIGHTS + HEIGHT_SIZE * static_cast<u32>(land.written);
+    const u32 entry = land.table + HEIGHT_SIZE * static_cast<u32>(land.written);
     for (int f = 0; f < 3; ++f) WriteF32(ctx, entry + HEIGHT_FIELDS[f], land.v[land.written][f]);
     land.written = -1;
 }
@@ -458,7 +461,7 @@ void LandRead(RCtx* ctx) {
     land.read = true;
     land.ok = true;
     for (int i = 0; i < HEIGHT_COUNT; ++i) {
-        for (int f = 0; f < 3; ++f) land.v[i][f] = ReadF32(ctx, HEIGHTS + HEIGHT_SIZE * static_cast<u32>(i) + HEIGHT_FIELDS[f]);
+        for (int f = 0; f < 3; ++f) land.v[i][f] = ReadF32(ctx, land.table + HEIGHT_SIZE * static_cast<u32>(i) + HEIGHT_FIELDS[f]);
         const float eye = land.v[i][0], distance = land.v[i][1], look = land.v[i][2];
         if (!std::isfinite(eye) || !std::isfinite(look) || !(distance > 1.0f && distance < 100000.0f)) land.ok = false;
         land.angle[i] = std::atan2(eye - look, distance) * 57.29578f;
@@ -502,27 +505,17 @@ float LandHeightAt(float angle) {
     return angle == first ? 0.0f : static_cast<float>(HEIGHT_COUNT - 1);
 }
 
-/// On land, after the game's own step of the camera's height: the turn up and down (degrees, + up) moved along the
-/// heights, and the entry the step chose written for this frame. False under water (the turn's pitch is the data's
-/// there); true on land, where the turn's up and down never go to the data's pitch (a camera of the game's own, riding
-/// or a cutscene's, or a table not as known: they do nothing there, as before).
-bool LandHeight(RCtx* ctx, u32 data, u32 state, double up_degrees) {
-    LandRestore(ctx);
-    if (!HeapPointer(state)) {
-        land.kept = -1.0f;
-        return true;
-    }
-    if (rd8(ctx, state + STATE_WATER) == 3) {
-        land.kept = -1.0f;  // (back on land the game's own height again)
-        return false;
-    }
-    const int height = static_cast<int>(rd8(ctx, data + DATA_HEIGHT));
-    if (height >= HEIGHT_COUNT || rd32(ctx, data + DATA_HEIGHT_ENTRY) != HEIGHTS + HEIGHT_SIZE * static_cast<u32>(height)) {
-        land.kept = -1.0f;
-        return true;
-    }
+// Only a player camera using this region's six-entry table can change land heights.
+int LandHeightIndex(RCtx* ctx, u32 data) {
+    const u32 height = rd8(ctx, data + DATA_HEIGHT);
+    if (height >= HEIGHT_COUNT || rd32(ctx, data + DATA_HEIGHT_ENTRY) != land.table + HEIGHT_SIZE * height) return -1;
+    return static_cast<int>(height);
+}
+
+/// Interpolate the eye, distance and look of the height chosen by the game for this frame.
+void LandHeight(RCtx* ctx, u32 data, u32 state, int height, double up_degrees) {
     if (!land.read) LandRead(ctx);
-    if (!land.ok) return true;
+    if (!land.ok) return;
     // the height kept follows the game's own steps (the D-pad's, its own choices): within half a height of it
     if (land.kept < 0.0f || std::fabs(land.kept - static_cast<float>(height)) > 0.5f) land.kept = static_cast<float>(height);
     const float before = land.kept;
@@ -541,12 +534,12 @@ bool LandHeight(RCtx* ctx, u32 data, u32 state, double up_degrees) {
     const int whole = std::clamp(static_cast<int>(std::lround(land.kept)), 0, HEIGHT_COUNT - 1);
     if (whole != height) {
         wr8(ctx, data + DATA_HEIGHT, static_cast<u8>(whole));
-        wr32(ctx, data + DATA_HEIGHT_ENTRY, HEIGHTS + HEIGHT_SIZE * static_cast<u32>(whole));
+        wr32(ctx, data + DATA_HEIGHT_ENTRY, land.table + HEIGHT_SIZE * static_cast<u32>(whole));
     }
     if (std::fabs(land.kept - static_cast<float>(whole)) > 1e-4f) {
         const int i = std::clamp(static_cast<int>(std::floor(land.kept)), 0, HEIGHT_COUNT - 2);
         const float t = std::clamp(land.kept - static_cast<float>(i), 0.0f, 1.0f);
-        const u32 entry = HEIGHTS + HEIGHT_SIZE * static_cast<u32>(whole);
+        const u32 entry = land.table + HEIGHT_SIZE * static_cast<u32>(whole);
         for (int f = 0; f < 3; ++f) WriteF32(ctx, entry + HEIGHT_FIELDS[f], land.v[i][f] + (land.v[i + 1][f] - land.v[i][f]) * t);
         land.written = whole;
     }
@@ -569,25 +562,33 @@ bool LandHeight(RCtx* ctx, u32 data, u32 state, double up_degrees) {
         Log(fmt::format("mh3u camera: on land the turn {:+.1f} degrees up: height {} -> {:.2f} (the game's {})", up_degrees,
                         height, land.kept, whole));
     }
-    return true;
 }
 
+template <bool Japanese>
 void CameraTurn(RCtx* ctx, RFunc original) {
     const u32 data = ctx->r[1];
     const u32 hunter = ctx->r[2];
     const u32 before = HeapPointer(data) ? (rd32(ctx, data + DATA_YAW) & 0xffff) | rd32(ctx, data + DATA_PITCH) << 16 : 0;
     original(ctx);
     const u32 r0 = ctx->r[0];
-    if (!HeapPointer(data) || hunter != LocalHunter(ctx)) {
-        ctx->r[0] = r0;
-        return;
+    if (!HeapPointer(data) || !hunter || hunter != LocalHunter(ctx, Japanese)) return;
+    const u32 state = rd32(ctx, hunter + HUNTER_STATE);
+    const bool on_land = rd8(ctx, state + STATE_WATER) != 3;
+    LandRestore(ctx);
+    const int height = on_land ? LandHeightIndex(ctx, data) : -1;
+    if (height < 0) {
+        land.kept = -1.0f;
+        // The Japanese caller is mapped. Require a matching live entry before taking its land camera.
+        if constexpr (Japanese) {
+            if (on_land) return;
+        }
     }
     const u32 after = (rd32(ctx, data + DATA_YAW) & 0xffff) | rd32(ctx, data + DATA_PITCH) << 16;
     const bool game_turned = after != before;  // (the D-pad, the touch screen's pad, the Circle Pad Pro, L)
     double yaw_degrees = 0, pitch_degrees = 0;
-    Hooks::Mh3uTakeCameraTurn(&yaw_degrees, &pitch_degrees);
-    // (on land the turn's up and down go to the camera's height: LandHeight; under water to the data's pitch)
-    const bool on_land = LandHeight(ctx, data, rd32(ctx, hunter + HUNTER_STATE), pitch_degrees * PITCH_SIGN);
+    if (!Hooks::Mh3uTakeCameraTurn(&yaw_degrees, &pitch_degrees)) rest_yaw = rest_pitch = 0.0f;
+    // On land only the height changes. Under water the turn goes to the camera's pitch.
+    if (height >= 0) LandHeight(ctx, data, state, height, pitch_degrees * PITCH_SIGN);
     const bool land_turned = on_land && pitch_degrees != 0;
     if (on_land) pitch_degrees = 0, rest_pitch = 0.0f;
     const float yaw_units = static_cast<float>(yaw_degrees) * UNITS_PER_DEGREE * YAW_SIGN + rest_yaw;
@@ -600,10 +601,10 @@ void CameraTurn(RCtx* ctx, RFunc original) {
     }
     if (pitch != 0) {
         for (const u32 field : {DATA_PITCH, DATA_PITCH_NOW}) wr32(ctx, data + field, AddPitch(rd32(ctx, data + field), pitch));
-        const u32 state = rd32(ctx, hunter + HUNTER_STATE);
-        if (HeapPointer(state) && rd8(ctx, state + STATE_WATER) == 3) HoldPitch(ctx, data);
+        HoldPitch(ctx, data);  // only underwater pitch reaches this branch
     }
-    LockOnStep(ctx, data, hunter, game_turned || yaw != 0 || pitch != 0 || land_turned);
+    // LockOnStep reads US monster objects and calls a US game function.
+    if constexpr (!Japanese) LockOnStep(ctx, data, hunter, game_turned || yaw != 0 || pitch != 0 || land_turned);
     if (options.camera_trace && (game_turned || yaw != 0 || pitch != 0)) {
         Log(fmt::format("mh3u camera: yaw {:04x} -> {:04x} -> {:04x}, pitch {:04x} -> {:04x} (mouse {} {})", before & 0xffff,
                         after & 0xffff, rd32(ctx, data + DATA_YAW) & 0xffff, before >> 16, rd32(ctx, data + DATA_PITCH) & 0xffff,
@@ -653,7 +654,7 @@ void AimStep(RCtx* ctx) {
         return;
     }
     double yaw_degrees = 0, pitch_degrees = 0;
-    Hooks::Mh3uTakeCameraTurn(&yaw_degrees, &pitch_degrees);  // (the app's turn goes to the aim now: CameraTurnActive)
+    if (!Hooks::Mh3uTakeCameraTurn(&yaw_degrees, &pitch_degrees)) aim_height_rest = 0.0f;
     if (yaw_degrees == 0 && pitch_degrees == 0) return;
     const int yaw = static_cast<int>(std::lround(yaw_degrees * UNITS_PER_DEGREE * aim.yaw_sign));
     const u16 facing_before = static_cast<u16>(rd16(ctx, hunter + UNIT_FACING));
@@ -1276,6 +1277,21 @@ bool SetOption(const std::string& key, const std::string& value) {
     return false;
 }
 
+bool InstallJapaneseCamera(const RCodeInfo& info) {
+    if (info.title_id != Mh3u::Jpn::kTitle || info.text_base != 0x00100000 || info.text_size != 0x009f49a0 ||
+        !info.hook_names || !info.hook_addrs || !info.set_hook) return false;
+    constexpr u32 address = 0x002660f0;  // confirmed by the mapped camera step at 0x00266658
+    bool found = false;
+    for (u32 i = 0; i < info.hook_count; ++i) {
+        const bool named = info.hook_names[i] && std::string_view(info.hook_names[i]) == "uGameCamera::turnByInput";
+        if (named != (info.hook_addrs[i] == address) || (named && found)) return false;
+        found |= named;
+    }
+    if (!found || !info.set_hook(address, CameraTurn<true>)) return false;
+    land.table = Mh3u::Jpn::Global(HEIGHTS);
+    return true;
+}
+
 void Install(const RCodeInfo& info, std::vector<std::string>& log, Platform* p, void (*log_line)(const std::string&)) {
     platform = p;
     log_fn = log_line;
@@ -1286,7 +1302,7 @@ void Install(const RCodeInfo& info, std::vector<std::string>& log, Platform* p, 
         RHookFn fn;
     };
     static constexpr Point points[] = {
-        {HOOK_CAMERA_TURN, "uGameCamera::turnByInput", CameraTurn},
+        {HOOK_CAMERA_TURN, "uGameCamera::turnByInput", CameraTurn<false>},
         {HOOK_PLAYER_INPUT, "uPlayer::updateInput", PlayerInput},
     };
     int set = 0;

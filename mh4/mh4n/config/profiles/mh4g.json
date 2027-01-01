@@ -33,7 +33,8 @@
       "native_hooks": [
         "sMain::updateFrameTiming",
         "sMhMain::frame",
-        "nLayout::objectConstants"
+        "nLayout::objectConstants",
+        "sMhCamera::turnByInput"
       ],
       "region": "JPN"
     },

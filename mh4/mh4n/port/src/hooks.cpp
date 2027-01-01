@@ -3866,9 +3866,19 @@ void CameraTurnByInput(RCtx* ctx, RFunc original) {
     const u32 camera = ctx->r[0];
     const u32 input = ctx->r[1];
     const bool main_camera = input == camera + CAMERA_INPUT_MAIN;
+    // The Japanese profile only shares the player camera. Leave other callers and their angles alone.
+    if (mh4g_basic && (!main_camera || !DataPointer(camera) || !DataPointer(camera + CAMERA_RIG + RIG_YAW_NOW))) {
+        original(ctx);
+        return;
+    }
     const auto angles = [&] { return (rd32(ctx, input + INPUT_YAW) & 0xffff) | rd32(ctx, input + INPUT_PITCH) << 16; };
     const u32 before = main_camera ? angles() : 0;
     original(ctx);
+    // A turn queued just before a cutscene must not reappear when the hunt camera resumes.
+    if (!CameraTurnActive()) {
+        ClearCameraTurn();
+        camera_rest_yaw = camera_rest_pitch = 0.0f;
+    }
     camera_hook_ran_at.store(SteadyNs(), std::memory_order_relaxed);
     const u32 r0 = ctx->r[0];  // (the original's result stays)
     const bool game_turned = main_camera && angles() != before;  // (the C-stick, the D-pad)
@@ -3893,11 +3903,27 @@ void CameraTurnByInput(RCtx* ctx, RFunc original) {
             }
         }
     }
-    if (main_camera) {
+    if (main_camera && !mh4g_basic) {  // LockOnStep also reads MH4U's player and monster objects.
         LockOnStep(ctx, camera, input, game_turned || yaw != 0 || pitch != 0);
         view_yaw = rd32(ctx, camera + CAMERA_RIG + RIG_YAW_NOW) & 0xffff;
     }
     ctx->r[0] = r0;
+}
+
+// The v1.2 shift map covers both turnByInput and its player-camera caller in one matched
+// interval. Only accept the named Japanese entry on the original update, independently of HUD hooks.
+bool InstallMh4gCamera(const RCodeInfo& info) {
+    if (info.title_id != 0x000400000011d700ull || info.text_base != 0x00100000 ||
+        info.text_size != 0x00ccdcd4 || info.text_crc32 != 0xabc3b6db ||
+        !info.set_hook || !info.hook_names || !info.hook_addrs) return false;
+    constexpr u32 address = 0x00be2f70;  // 0x00bfcfd8 - 0x1a068
+    bool found = false;
+    for (u32 i = 0; i < info.hook_count; ++i) {
+        const bool named = info.hook_names[i] && std::string_view(info.hook_names[i]) == "sMhCamera::turnByInput";
+        if (named != (info.hook_addrs[i] == address) || (named && found)) return false;
+        found |= named;
+    }
+    return found && info.set_hook(address, CameraTurnByInput);
 }
 
 struct Hook {
@@ -4082,6 +4108,9 @@ std::vector<std::string> Install(const RCodeInfo& info) {
                               GameAddress(0x006654b4) == 0x0064e8fc && GameAddress(0x003ae264) == 0x003a1cd0;
 #endif
         if (!mh4g_single_screen_ready) options.single_screen = false;
+        log.emplace_back(InstallMh4gCamera(info)
+                             ? "MH4G: direct hunt camera enabled (00BE2F70)"
+                             : "MH4G: direct hunt camera unavailable; rebuild the original v1.2 game library");
         log.push_back("MH4G profile: 60 fps, Japanese layout hooks; MH4U gameplay enhancements disabled");
         return log;
     }

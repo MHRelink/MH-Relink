@@ -37,7 +37,7 @@
 {"How much of the scene you see: higher shows more around the hunter, lower less. 1.00 is the 3DS's. It applies at once.", "可见场景范围：数值越高，猎人周围可见内容越多；越低则越少。1.00 为 3DS 原始值。立即生效。"},
 {"Auto: they show while no controller is connected. Never: only the settings button stays.", "自动：未连接手柄时显示。始终不显示：仅保留设置按钮。"},
 {"How solid the touch controls look.", "触摸按键的不透明度。"},
-{"How far the camera turns for a drag.", "拖动屏幕时视角转动的幅度。"},
+{"Drag to turn the hunt camera directly. At 1.0x, dragging horizontally by the height of the screen turns it about 92 degrees.", "滑动手指直接转动狩猎镜头。默认 1.0 倍时，横向滑过一个屏幕高度的距离约转动 92°。"},
 {"The camera follows your drag over a moment instead of at once, and glides to a stop after your finger does: a steadier turn. Higher is smoother, and a little slower to answer. Off: as before.", "视角会在短时间内逐渐跟随拖动，而不是立即转到目标位置；手指停止后也会缓缓停下，使转动更平稳。数值越高越平滑，响应也会稍慢。关闭：沿用原来的行为。"},
 {"Pill: A on its upper half, X on the lower, both on the seam. Two buttons: A and X apart. Corner band: the attacks and the guard round the screen's corner.", "胶囊按键：上半部为 A，下半部为 X，接缝处同时按下两者。双按键：A 和 X 分开显示。角落按键带：攻击和防御按键沿屏幕转角排列。"},
 {"Move and resize each control: drag one, pinch it or use - and + for its size, then Save. Holding the settings button opens it too.", "移动并调整每个按键的大小：拖动按键，用双指缩放或 -、+ 调整大小，然后保存。长按设置按钮也可打开此界面。"},

@@ -23,6 +23,7 @@
 #include <cstdlib>
 
 #include "deterministic.h"
+#include "mh4n/android_abi.h"
 #include "mh4n/assert.h"
 #include "mh4n/host_thread_name.h"
 #include "mh4n/log.h"
@@ -111,7 +112,8 @@ GuestScheduler::GuestScheduler(Kernel& kernel, CodeHost& host, GameClock& clock,
         stall_thread_ = std::thread([this] { StallGuard(); });
     }
 #if defined(__aarch64__)
-    if (dynamic_cast<SteadyTimeSource*>(&time_) != nullptr) {
+    // Android's ARM translation can raise SIGILL on CNTFRQ_EL0. Keep AccountNowNs on time_ there.
+    if (dynamic_cast<SteadyTimeSource*>(&time_) != nullptr && !AndroidArmTranslation()) {
         u64 frequency = 0;
         asm volatile("mrs %0, cntfrq_el0" : "=r"(frequency));
         if (frequency != 0) {

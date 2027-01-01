@@ -13,6 +13,12 @@ the phone, from their own copy of the game (mh3n/tools/build_game.py), and it st
 In the app (libmain.so, the APK's Java code and libraries)
 ----------------------------------------------------------
 
+MHGUXX-Relink (per-button toggle gestures and layout controls, runtime/touch.c and runtime/touch_hud.cpp)
+    Copyright (c) 2026 MEKCCK. MulanPSL-2.0. https://github.com/a3905579045-alt/MHGUXX-Relink
+    The direct-angle touch camera, touch camera speed and menu cursor swipes follow MHGU-Xth 0.2.9,
+    Copyright (c) 2026 XTH, distributed by MHGUXX-Relink under MulanPSL-2.0.
+    See LICENSE-MulanPSL-2.0.txt in the MH-Relink source tree.
+
 MH4U for Android and PC (4u-native: the app and the port's code this port of MH3U is made from)
     Copyright (C) 2026 khorne-hub. GPL-3.0-or-later with additional terms. https://github.com/khorne-hub/4u-native
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile real port hooks and check MH4G timing, item placement and built-in menus."""
+"""Compile real port hooks and check MH4G timing, camera, item placement and built-in menus."""
 import os
 from pathlib import Path
 import shutil
@@ -187,14 +187,61 @@ static void run_menu_draw(MenuMemory& m, RHookFn draw, u32 object, u32 screen = 
     draw(&m.ctx, menu_draw_original);
     check(draw_originals == before + 1, "Japanese layout composition called original more than once");
 }
+static void check_camera(RHookFn hook) {
+    constexpr u32 camera = 0x00101000, input = camera + 0xe80, rig = camera + 0xe40;
+    std::vector<u8> memory(camera + 0x2000);
+    RCtx ctx{};
+    ctx.mem = memory.data();
+    static int calls;
+    const auto run = [&](u32 base, u32 point) {
+        ctx.r[0] = base; ctx.r[1] = point;
+        const int before = calls;
+        hook(&ctx, [](RCtx* c) { ++calls; c->r[0] = 42; c->r[1] = 0; });
+        check(calls == before + 1 && ctx.r[0] == 42, "camera must preserve the original call and its result");
+    };
+    check(!Port::Hooks::CameraTurnActive(), "camera already active at boot");
+    run(0, 0xe80);
+    run(camera, camera + 0xfc0);
+    check(!Port::Hooks::CameraTurnActive(), "secondary or invalid camera accepted input");
+    Port::Hooks::AddCameraTurn(90, 45);  // stale input from before the first camera frame
+    run(camera, input);
+    check(Port::Hooks::CameraTurnActive() && !rd32(&ctx, input + 12), "camera replayed an old turn");
+    Port::Hooks::AddCameraTurn(30, 20);
+    Port::Hooks::AddCameraTurn(60, 25);
+    run(camera, camera + 0xfc0);
+    check(!rd32(&ctx, camera + 0xfcc), "turn written to secondary camera");
+    run(camera, input);
+    for (u32 offset : {input + 12, rig + 0x84, rig + 0x8c})
+        check(rd32(&ctx, offset) == 0xc000, "camera yaw or same-frame rig yaw wrong");
+    for (u32 offset : {input + 8, rig + 0x80, rig + 0x88})
+        check(rd32(&ctx, offset) == 0x2000, "camera pitch or same-frame rig pitch wrong");
+    const auto previous = memory;
+    run(camera, input);
+    check(memory == previous, "direct turn consumed more than once");
+    constexpr float half = 180.f / 65536.f;
+    Port::Hooks::AddCameraTurn(half, half);
+    run(camera, input);
+    check(memory == previous, "fractional turn rounded too early");
+    Port::Hooks::AddCameraTurn(half, half);
+    run(camera, input);
+    check(rd32(&ctx, input + 12) == 0xbfff && rd32(&ctx, input + 8) == 0x2001, "lost fractional camera motion");
+    Port::Hooks::AddCameraTurn(0, 90);
+    run(camera, input);
+    check(rd32(&ctx, input + 8) == 0x3f00, "positive camera pitch not clamped");
+    Port::Hooks::AddCameraTurn(0, -180);
+    run(camera, input);
+    check(rd32(&ctx, rig + 0x88) == 0xc100, "negative camera pitch not clamped");
+}
 static void check_builtin_menus(Host& host, const RCodeInfo& usa, const std::vector<u32>& usa_addrs) {
     constexpr u32 FRAME = 0x00ade220, DRAW = 0x00acf458, TIMING = 0x0062d8c0;
     const std::vector<u32> maps_usa = {0x0010d934, 0x005deb68, 0x006442f8, 0x00ae655c, 0x00ae6b78,
                                      0x00fb6b7c, 0x010571d4, 0x01057534, 0x0109cdc8};
     const std::vector<u32> maps_here = {0x0010d934, 0x005c7c6c, TIMING, 0x00acf410, 0x00acfa2c,
                                       0x00f976b8, 0x01037bfc, 0x01037ea0, 0x0107bfb8};
-    const u32 addresses[] = {TIMING, FRAME, DRAW};
-    const char* names[] = {"sMain::updateFrameTiming", "sMhMain::frame", "nLayout::objectConstants"};
+    constexpr u32 CAMERA = 0x00be2f70;
+    const u32 addresses[] = {TIMING, FRAME, DRAW, CAMERA, CAMERA};
+    const char* names[] = {"sMain::updateFrameTiming", "sMhMain::frame", "nLayout::objectConstants",
+                           "sMhCamera::turnByInput", "sMhCamera::turnByInput"};
     RCodeInfo pristine{};
     pristine.title_id = 0x000400000011d700ull;
     pristine.text_base = 0x00100000; pristine.text_size = 0x00ccdcd4; pristine.text_crc32 = 0xabc3b6db;
@@ -202,9 +249,32 @@ static void check_builtin_menus(Host& host, const RCodeInfo& usa, const std::vec
     pristine.set_hook = install_hook;
     const auto boot = [&](const RCodeInfo& info, const auto& us, const auto& jp) {
         Port::SetGameAddresses(us.data(), jp.data(), us.size());
-        installed.clear(); allowed.assign(addresses, addresses + 3);
+        installed.clear(); allowed.assign(addresses, addresses + 4);
         return Port::Hooks::Install(info);
     };
+    // Current four-point libraries and existing three-point libraries share the original layout.
+    RCodeInfo current = pristine;
+    current.hook_count = 4;
+    boot(current, maps_usa, maps_here);
+    check(installed.size() == 4 && installed.count(CAMERA), "Japanese camera registration missing");
+    check_camera(installed.at(CAMERA));
+    auto reject_camera = [&](const RCodeInfo& info) {
+        boot(info, maps_usa, maps_here);
+        check(!installed.count(CAMERA) && !Port::Hooks::CameraTurnActive(), "invalid camera profile accepted");
+    };
+    RCodeInfo invalid = current;
+    invalid.hook_count = 5; reject_camera(invalid);
+    invalid = current; invalid.text_crc32 ^= 1; reject_camera(invalid);
+    invalid = current; ++invalid.text_size; reject_camera(invalid);
+    invalid = current; ++invalid.text_base; reject_camera(invalid);
+    const u32 displaced[] = {TIMING, FRAME, DRAW, CAMERA + 4};
+    invalid = current; invalid.hook_addrs = displaced; reject_camera(invalid);
+    const char* mislabeled[] = {names[0], names[1], names[2], "wrong"};
+    invalid = current; invalid.hook_names = mislabeled; reject_camera(invalid);
+    denied_hook = CAMERA;
+    reject_camera(current);
+    check(installed.size() == 3, "optional camera failure lost the Japanese timing or GUI hooks");
+    denied_hook = 0;
     host.hud_items = "16 -9 1 0";
     const auto log = boot(pristine, maps_usa, maps_here);
     check(Port::GameAddressTable().size() == 9, "pristine fixture must have exactly nine verified addresses");
@@ -607,7 +677,7 @@ int main(int argc, char** argv) {
     Port::Hooks::Install(jp);
     check(installed.empty() && Port::Hooks::MissingHookPoints() == 1, "JP accepted a missing required address");
     Port::Hooks::SetPlatform(nullptr);
-    std::cout << "MH4G basic/current/built-in hooks: composition, on/off restore, guards, live toggles and USA reset passed" << std::endl;
+    std::cout << "MH4G hooks: hunt camera, composition, on/off restore, guards, live toggles and USA reset passed" << std::endl;
 }
 '''
 

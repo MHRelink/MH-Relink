@@ -41,7 +41,7 @@ def main():
     ]
     functions = ["bool show(", "uint64_t combo_mask(", "std::string combo_text(", "void epanel_line(", "void def_place(",
                  "Layout defaults(", "bool profile_name_clean(", "int ctl_by_key(", "bool read_text(",
-                 "void parse_layout(", "bool load_layout(", "void write_layout_lines(", "void save_layout(",
+                 "bool is_combo(", "bool holdable(", "void parse_layout(", "bool load_layout(", "void write_layout_lines(", "void save_layout(",
                  "std::string hud_value(const float *v) {"]
     # Keep source order so declarations retain their real dependencies.
     pieces = [(source.index(s), declaration(s)) for s in declarations]
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
         for (int b = TB_RANGED; b <= TB_AMMO; ++b)
             text += std::string("show_") + TB_KEY[b] + " 1\n";
         text += "profile 7\r\nheavy 0.24 0.52 1.4\nlight 0.41 0.28 0.8\n"
-                "stick 0.36 0.31 1.2\nhold heavy\nhidden heavy\n"
+                "stick 0.36 0.31 1.2\nhold heavy\nhold stick\nhold dpad_toggle\nhold settings\nhidden heavy\n"
                 "dpad_toggle 0.23 0.72 1.3\ndpad_hunt 0.4 0.6 0.8\n"
                 "combo 1 A+X\ncombo 2 -\ncombo 15 ZL+ZR\n"
                 "hud_map 12 -8 1.25 1\nmonster_bars 0.75 0.2 1.5\n"

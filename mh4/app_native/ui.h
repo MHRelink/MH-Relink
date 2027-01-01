@@ -78,6 +78,8 @@ void ui_redraw();
 void ui_update(int width, int height, const UiScreens& screens, bool controller);
 // The controls' state for this frame (after ui_frame); the camera turn is handed over once.
 UiInput ui_take_input();
+// A modal screen or the system has taken input. Discard fingers, latched buttons and pending turns.
+void ui_reset_input();
 // The touch screen's corner: shown or hidden by the interface (a button of its own, the 3DS's two screens; shown at
 // first). While it shows, the touch controls it would cover move out from under it, the whole group on that side
 // together (above it, down to 60% of their size to fit there, else beside it). Remembered apart for while the touch

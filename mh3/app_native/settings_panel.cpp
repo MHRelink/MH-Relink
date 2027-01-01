@@ -3421,7 +3421,7 @@ void rows_controls_50(std::vector<Row>& r) {
     Row row;
     char text[32];
     snprintf(text, sizeof text, "%.2fx", s.draft.camera);
-    row.id = "touch.camera", row.title = tr("Camera speed"), row.key = "camera_speed", row.value = text;
+    row.id = "touch.camera", row.title = tr("Touch camera speed"), row.key = "camera_speed", row.value = text;
     row.number = true;
     row.adjust = [](int d) { s.draft.camera = std::clamp(std::round((s.draft.camera + d * .05f) * 20) / 20.f, .2f, 5.f); };
     r.push_back(std::move(row));
@@ -5372,7 +5372,8 @@ const Help HELP[] = {
     {"controls", "Auto: they show while no controller is connected. Never: only the settings button stays.",
      "Automático: se ven mientras no haya un mando conectado. Nunca: solo queda el botón de opciones."},
     {"opacity", "How solid the touch controls look.", "Qué tan sólidos se ven los controles táctiles."},
-    {"camera_speed", "How far the camera turns for a drag.", "Cuánto gira la cámara al arrastrar."},
+    {"camera_speed", "Drag to turn the hunt camera directly. At 1.0x, dragging horizontally by the height of the screen turns it about 92 degrees.",
+     "Desliza el dedo para girar la cámara de caza. A 1,0x, un desplazamiento horizontal igual a la altura de la pantalla gira la cámara unos 92 grados."},
     {"camera_smooth", "The camera follows your drag over a moment instead of at once, and glides to a stop after your finger does: a steadier turn. Higher is smoother, and a little slower to answer. Off: as before.",
      "La cámara sigue tu arrastre en un momento en vez de al instante, y frena suave después de tu dedo: un giro más parejo. Más alto es más suave, y responde un poco más tarde. No: como antes."},
     {"attack_style", "The touch layout uses two separate attack buttons: A and X.",
